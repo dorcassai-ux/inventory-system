@@ -1,0 +1,105 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Payment Allocation - Store Back Office - Inventory Management System{% endblock %}
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Back Office{% endblock %}
+{% block role_styles %}
+<style>:root { --role-primary: #4a148c; --role-accent: #a5f3fc; }</style>
+{% endblock %}
+{% block sidebar_title %}Store Back Office{% endblock %}
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-hand-holding-usd me-2"></i>Customer Payment Allocation</h2>
+        <a href="{% url 'receivables_aging' %}" class="btn btn-outline-secondary">Receivables Aging</a>
+    </div>
+
+    {% if not customer %}
+    <div class="card">
+        <div class="card-body">
+            <p>Select a customer to record a payment and allocate to their open invoices.</p>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="select_customer">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Customer</label>
+                        <select name="customer_id" class="form-select" required>
+                            <option value="">-- Select customer --</option>
+                            {% for c in all_customers %}
+                            <option value="{{ c.id }}">{{ c.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4 d-flex align-items-end">
+                        <button type="submit" class="btn btn-primary">Continue</button>
+                    </div>
+                </div>
+            </form>
+            {% if not all_customers %}
+            <p class="text-muted mt-3">No customers in the database. Add customers in Sales first.</p>
+            {% endif %}
+        </div>
+    </div>
+    {% else %}
+    <div class="card mb-4">
+        <div class="card-header"><strong>{{ customer.name }}</strong> — Allocate payment to open invoices</div>
+        <div class="card-body">
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="save_payment">
+                <input type="hidden" name="customer_id" value="{{ customer.id }}">
+                <input type="hidden" name="customer" value="{{ customer.id }}">
+
+                <div class="row g-3 mb-4">
+                    <div class="col-md-3">{{ payment_form.amount.label_tag }}{{ payment_form.amount }}{% if payment_form.amount.errors %}<div class="text-danger small">{{ payment_form.amount.errors }}</div>{% endif %}</div>
+                    <div class="col-md-3">{{ payment_form.payment_method.label_tag }}{{ payment_form.payment_method }}</div>
+                    <div class="col-md-3">{{ payment_form.payment_date.label_tag }}{{ payment_form.payment_date }}</div>
+                    <div class="col-md-3">{{ payment_form.reference.label_tag }}{{ payment_form.reference }}</div>
+                    <div class="col-12">{{ payment_form.notes.label_tag }}{{ payment_form.notes }}</div>
+                </div>
+
+                <div class="form-check mb-3">
+                    <input type="checkbox" name="auto_allocate" id="auto_allocate" class="form-check-input" checked>
+                    <label for="auto_allocate" class="form-check-label">Auto-allocate to oldest invoices first</label>
+                </div>
+
+                <h6 class="mt-4">Open invoices — enter amount to allocate per invoice (or use auto-allocate above)</h6>
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>Invoice</th>
+                                <th>Due date</th>
+                                <th>Balance (GH₵)</th>
+                                <th>Allocate (GH₵)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for rec in open_receivables %}
+                            <tr>
+                                <td>#{{ rec.invoice.id }}</td>
+                                <td>{{ rec.due_date }}</td>
+                                <td>{{ rec.balance }}</td>
+                                <td><input type="number" name="allocation_{{ rec.id }}" class="form-control form-control-sm" step="0.01" min="0" max="{{ rec.balance }}" placeholder="0" style="max-width:120px"></td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="mt-4">
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-save me-1"></i>Record Payment & Allocate</button>
+                    <a href="{% url 'payment_allocate' %}" class="btn btn-outline-secondary">Change customer</a>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

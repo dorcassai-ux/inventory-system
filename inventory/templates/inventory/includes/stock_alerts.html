@@ -1,0 +1,34 @@
+{% comment %}Include in alerts_list block. Pass low_stock_items, expiring_soon, pending_deliveries (and optional low_warehouse_count, low_shelf_count) from view.{% endcomment %}
+{% if low_stock_items %}
+<div class="alert-item alert-urgent">
+    <div class="d-flex justify-content-between align-items-start">
+        <div>
+            <strong>Critical Low Stock</strong>
+            <p class="mb-0 text-muted small">{{ low_stock_items }} item{{ low_stock_items|pluralize }} below threshold (Warehouse: {{ low_warehouse_count|default:0 }} | Shelf: {{ low_shelf_count|default:0 }})</p>
+        </div>
+        <a href="{% url 'low_stock_management' %}" class="btn btn-sm btn-outline-light">View</a>
+    </div>
+</div>
+{% endif %}
+{% if expiring_soon %}
+<div class="alert-item alert-warning">
+    <div class="d-flex justify-content-between align-items-start">
+        <div>
+            <strong>Expiring Soon</strong>
+            <p class="mb-0 text-muted small">{{ expiring_soon }} batch{{ expiring_soon|pluralize:"es" }} expiring within 30 days</p>
+        </div>
+        <a href="{% url 'expiry_management' %}" class="btn btn-sm btn-outline-light">View</a>
+    </div>
+</div>
+{% endif %}
+{% if pending_deliveries %}
+<div class="alert-item alert-info">
+    <div class="d-flex justify-content-between align-items-start">
+        <div>
+            <strong>Pending Deliveries</strong>
+            <p class="mb-0 text-muted small">{{ pending_deliveries }} order{{ pending_deliveries|pluralize }} awaiting receiving</p>
+        </div>
+        <a href="{% url 'purchase_order_list' %}" class="btn btn-sm btn-outline-light">View</a>
+    </div>
+</div>
+{% endif %}

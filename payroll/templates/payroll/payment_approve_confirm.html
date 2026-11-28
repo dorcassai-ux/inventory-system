@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Approve & Pay - {{ payment.payment_id }} - Payroll{% endblock %}
+{% block role_name %}accountant{% endblock %}
+{% block role_display %}Accountant{% endblock %}
+{% block role_styles %}
+<style>:root { --role-primary: #4a148c; --role-accent: #a5f3fc; }</style>
+{% endblock %}
+{% block sidebar_title %}Payroll{% endblock %}
+{% block sidebar_menu %}
+{% include 'payroll/includes/payroll_sidebar_menu.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="card">
+        <div class="card-body">
+            <h5>Approve & Pay: {{ payment.payment_id }}</h5>
+            <p>{{ payment.employee.name }} – {{ payment.payment_period }} – Net pay: <strong>{{ payment.net_pay }}</strong></p>
+            <p class="text-muted small">This will mark the payment as Paid and create an Expense record (Salaries) for net pay + employer SSNIT.</p>
+            <form method="post">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-success">Confirm Approve & Pay</button>
+                <a href="{% url 'payroll:payment_detail' payment.pk %}" class="btn btn-outline-secondary">Cancel</a>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

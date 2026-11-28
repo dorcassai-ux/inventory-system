@@ -1,0 +1,189 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Payroll Summary - Inventory Management System{% endblock %}
+{% block role_name %}{% if profile.is_admin %}admin{% elif profile.is_manager %}manager{% else %}accountant{% endif %}{% endblock %}
+{% block role_display %}{% if profile.is_admin %}Administrator{% elif profile.is_manager %}Store Manager{% else %}Accountant{% endif %}{% endblock %}
+{% block role_styles %}
+<style>:root { --role-primary: {% if profile.is_admin %}#1a237e{% elif profile.is_manager %}#1b5e20{% else %}#4a148c{% endif %}; --role-accent: {% if profile.is_admin %}#ffd700{% elif profile.is_manager %}#4dd0e1{% else %}#a5f3fc{% endif %}; }</style>
+{% endblock %}
+{% block sidebar_title %}Payroll{% endblock %}
+{% block sidebar_menu %}
+{% include 'payroll/includes/payroll_sidebar_menu.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <h2 class="mb-0"><i class="fas fa-chart-bar me-2"></i>Payroll Summary</h2>
+        <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary"><i class="fas fa-home me-1"></i>Dashboard</a>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-3 align-items-end">
+                <div class="col-md-2">
+                    <label class="form-label">Month</label>
+                    <select name="month" class="form-select">
+                        <option value="">All</option>
+                        {% for num, name in month_choices %}
+                        <option value="{{ num }}" {% if filter_month == num|stringformat:"s" %}selected{% endif %}>{{ name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Year</label>
+                    <select name="year" class="form-select">
+                        <option value="">All</option>
+                        {% for y in year_choices %}
+                        <option value="{{ y }}" {% if filter_year == y|stringformat:"s" %}selected{% endif %}>{{ y }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Or period text</label>
+                    <input type="text" name="period" class="form-control" value="{{ filter_period }}" placeholder="e.g. January 2024">
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" class="btn btn-outline-primary">Apply</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card">
+                <div class="card-body">
+                    <h6 class="text-muted">Total Net Pay</h6>
+                    <h4>GH₵ {{ total_salary|floatformat:2 }}</h4>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card">
+                <div class="card-body">
+                    <h6 class="text-muted">Employer SSNIT</h6>
+                    <h4>GH₵ {{ total_employer_ssnit|floatformat:2 }}</h4>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card">
+                <div class="card-body">
+                    <h6 class="text-muted">Total PAYE</h6>
+                    <h4>GH₵ {{ total_paye|floatformat:2 }}</h4>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card">
+                <div class="card-body">
+                    <h6 class="text-muted">Employee SSNIT</h6>
+                    <h4>GH₵ {{ total_employee_ssnit|floatformat:2 }}</h4>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="row g-3 mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-body">
+                    <h6 class="text-muted">Total Salary Expense (Net + Employer SSNIT)</h6>
+                    <h4>GH₵ {{ total_salary_expense|floatformat:2 }}</h4>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% if by_department %}
+    <div class="card mb-4">
+        <div class="card-header"><strong>Salary expense by department</strong></div>
+        <div class="card-body table-responsive">
+            <table class="table table-sm">
+                <thead>
+                    <tr>
+                        <th>Department</th>
+                        <th>Net Pay</th>
+                        <th>Employer SSNIT</th>
+                        <th>Total cost</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in by_department %}
+                    <tr>
+                        <td>{{ r.department }}</td>
+                        <td>GH₵ {{ r.total_net|floatformat:2 }}</td>
+                        <td>GH₵ {{ r.total_employer|floatformat:2 }}</td>
+                        <td>GH₵ {{ r.total_cost|floatformat:2 }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if monthly_tax_summary %}
+    <div class="card mb-4">
+        <div class="card-header"><strong>Monthly tax summary (for GRA filing)</strong></div>
+        <div class="card-body table-responsive">
+            <table class="table table-sm">
+                <thead>
+                    <tr>
+                        <th>Month</th>
+                        <th>PAYE</th>
+                        <th>Employee SSNIT</th>
+                        <th>Employer SSNIT</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in monthly_tax_summary %}
+                    <tr>
+                        <td>{{ r.month|date:"F Y" }}</td>
+                        <td>GH₵ {{ r.paye|floatformat:2 }}</td>
+                        <td>GH₵ {{ r.emp_ssnit|floatformat:2 }}</td>
+                        <td>GH₵ {{ r.er_ssnit|floatformat:2 }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="card">
+        <div class="card-header"><strong>Paid payments (sample)</strong></div>
+        <div class="card-body table-responsive">
+            <table class="table table-sm table-hover">
+                <thead>
+                    <tr>
+                        <th>Payment ID</th>
+                        <th>Employee</th>
+                        <th>Period</th>
+                        <th>Net Pay</th>
+                        <th>Employer SSNIT</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in payments %}
+                    <tr>
+                        <td>{{ p.payment_id }}</td>
+                        <td>{{ p.employee.name }}</td>
+                        <td>{{ p.payment_period }}</td>
+                        <td>GH₵ {{ p.net_pay|floatformat:2 }}</td>
+                        <td>GH₵ {{ p.employer_ssnit|floatformat:2 }}</td>
+                        <td>
+                            <a href="{% url 'payroll:payment_detail' p.pk %}" class="btn btn-sm btn-outline-primary"><i class="fas fa-eye me-1"></i>View</a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6" class="text-center text-muted">No paid payments in this period.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

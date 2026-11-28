@@ -1,0 +1,166 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Edit Purchase Order {{ purchase_order.order_number }} - Manager{% endblock %}
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Manager{% endblock %}
+{% block role_styles %}
+<style>:root { --role-primary: #1b5e20; --role-accent: #4dd0e1; --role-primary-rgb: 27, 94, 32; }</style>
+{% endblock %}
+{% block sidebar_title %}Store Manager{% endblock %}
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-edit me-2"></i>Purchase Order: {{ purchase_order.order_number }}</h2>
+        <div>
+            <a href="{% url 'manager_view_purchase_order' purchase_order.id %}" class="btn btn-outline-secondary"><i class="fas fa-eye me-2"></i>View</a>
+            <a href="{% url 'manager_purchase_order_list' %}" class="btn btn-secondary"><i class="fas fa-arrow-left me-2"></i>Back to List</a>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header"><h5 class="mb-0">Order Details</h5></div>
+        <div class="card-body">
+            <form method="post">
+                {% csrf_token %}
+                <div class="row g-3">
+                    <div class="col-md-6">{{ form.supplier.label_tag }}{{ form.supplier }}</div>
+                    <div class="col-md-6">{{ form.order_date.label_tag }}{{ form.order_date }}</div>
+                    <div class="col-md-6">{{ form.expected_delivery_date.label_tag }}{{ form.expected_delivery_date }}</div>
+                    <div class="col-md-12">{{ form.notes.label_tag }}{{ form.notes }}</div>
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-primary">Save details</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">Order Items</h5>
+            <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addItemModal">
+                <i class="fas fa-plus me-1"></i>Add Item
+            </button>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Product</th>
+                            <th class="text-end">Quantity (Boxes)</th>
+                            <th class="text-end">Received</th>
+                            <th class="text-end">Unit Price</th>
+                            <th class="text-end">Line Total</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in po_items %}
+                        <tr>
+                            <td><strong>{{ item.product.name }}</strong></td>
+                            <td class="text-end">{{ item.quantity|floatformat:2 }} {{ item.product.get_bulk_unit_display }}s</td>
+                            <td class="text-end">{{ item.received_quantity|floatformat:2 }}</td>
+                            <td class="text-end">GH₵ {{ item.unit_price|floatformat:2 }}</td>
+                            <td class="text-end">GH₵ {{ item.line_total|floatformat:2 }}</td>
+                            <td>
+                                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#editItemModal" data-item-id="{{ item.id }}" data-item-product="{{ item.product.name }}" data-item-qty="{{ item.quantity }}" data-item-price="{{ item.unit_price }}">
+                                    <i class="fas fa-edit"></i> Edit
+                                </button>
+                                <form method="post" class="d-inline" onsubmit="return confirm('Remove this item?');">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="remove_item" value="1">
+                                    <input type="hidden" name="item_id" value="{{ item.id }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="6" class="text-center text-muted py-4">No items. Click &quot;Add Item&quot; to add products and quantities.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                    {% if po_items %}
+                    <tfoot class="table-light">
+                        <tr><th colspan="4" class="text-end">Total:</th><th class="text-end">GH₵ {{ purchase_order.total_amount|floatformat:2 }}</th><th></th></tr>
+                    </tfoot>
+                    {% endif %}
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="editItemModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Edit Order Item</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" id="editItemForm">
+                {% csrf_token %}
+                <input type="hidden" name="edit_item" value="1">
+                <input type="hidden" name="item_id" id="editItemId" value="">
+                <div class="modal-body">
+                    <p class="mb-2"><strong>Product:</strong> <span id="editItemProduct"></span></p>
+                    <div class="mb-3">
+                        <label class="form-label">Quantity (Boxes)</label>
+                        <input type="number" name="edit_quantity" id="editQuantity" class="form-control" step="0.001" min="0.001" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Unit Price (GH₵)</label>
+                        <input type="number" name="edit_unit_price" id="editUnitPrice" class="form-control" step="0.01" min="0" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="addItemModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Add Item to Order</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="add_item" value="1">
+                <div class="modal-body">
+                    {{ item_form.as_p }}
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Add Item</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var editModal = document.getElementById('editItemModal');
+    if (editModal) {
+        editModal.addEventListener('show.bs.modal', function(ev) {
+            var btn = ev.relatedTarget;
+            if (btn && btn.dataset.itemId) {
+                document.getElementById('editItemId').value = btn.dataset.itemId;
+                document.getElementById('editItemProduct').textContent = btn.dataset.itemProduct || '';
+                document.getElementById('editQuantity').value = btn.dataset.itemQty || '';
+                document.getElementById('editUnitPrice').value = btn.dataset.itemPrice || '';
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

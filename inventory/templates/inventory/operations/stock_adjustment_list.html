@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block title %}Stock adjustments{% endblock %}
+{% block role_name %}{% if request.user.userprofile.is_manager %}manager{% else %}stock{% endif %}{% endblock %}
+{% block sidebar_menu %}{% include 'core/includes/sidebar_manager_or_stock.html' %}{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2>Stock adjustments</h2>
+        <a href="{% if request.user.userprofile.is_manager %}{% url 'mm_stock_adjustment_create' %}{% else %}{% url 'stock_adjustment_create' %}{% endif %}" class="btn btn-primary">New adjustment</a>
+    </div>
+    <div class="card"><div class="table-responsive"><table class="table mb-0">
+        <thead><tr><th>Date</th><th>Product</th><th>Type</th><th>Qty</th><th>By</th><th>Reason</th></tr></thead>
+        <tbody>{% for a in page_obj %}<tr>
+            <td>{{ a.created_at|date:"M d, Y H:i" }}</td>
+            <td>{{ a.product.name }}</td>
+            <td>{{ a.get_adjustment_type_display }}</td>
+            <td>{{ a.quantity }}</td>
+            <td>{{ a.adjusted_by.username }}</td>
+            <td>{{ a.reason|truncatewords:8 }}</td>
+        </tr>{% empty %}<tr><td colspan="6" class="text-muted text-center py-4">No adjustments yet.</td></tr>{% endfor %}</tbody>
+    </table></div></div>
+</div>
+{% endblock %}

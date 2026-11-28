@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Inventory Dashboard - Inventory Management System{% endblock %}
+
+{% block role_name %}stock{% endblock %}
+{% block role_display %}Stock Keeper{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #e65100;
+    --role-accent: #c8e6c9;
+    --role-primary-rgb: 230, 81, 0;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Stock Keeper{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_stock.html' %}
+{% endblock %}
+
+{% block alerts_list %}
+<div class="alert-item alert-urgent">
+    <div class="d-flex justify-content-between align-items-start">
+        <div>
+            <strong>Critical Low Stock</strong>
+            <p class="mb-0 text-muted small">5 items below critical threshold</p>
+        </div>
+        <small class="text-muted">5 min ago</small>
+    </div>
+</div>
+<div class="alert-item alert-warning">
+    <div class="d-flex justify-content-between align-items-start">
+        <div>
+            <strong>Expiring Products</strong>
+            <p class="mb-0 text-muted small">8 products expiring in 7 days</p>
+        </div>
+        <small class="text-muted">1 hour ago</small>
+    </div>
+</div>
+<div class="alert-item alert-info">
+    <div class="d-flex justify-content-between align-items-start">
+        <div>
+            <strong>Pending Delivery</strong>
+            <p class="mb-0 text-muted small">4 deliveries scheduled today</p>
+        </div>
+        <small class="text-muted">2 hours ago</small>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-boxes me-2"></i>Stock Keeper Dashboard</h2>
+    </div>
+    
+    <div class="card">
+        <div class="card-body">
+            <h3>Welcome to Inventory Management</h3>
+            <p>This is where you can manage products, categories, and stock levels.</p>
+            <p class="text-muted">Use the sidebar menu to navigate to different inventory functions.</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

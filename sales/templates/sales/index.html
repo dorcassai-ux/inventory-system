@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Sales Dashboard - Inventory Management System{% endblock %}
+
+{% block role_name %}{% if request.user.userprofile.is_manager %}manager{% else %}sales{% endif %}{% endblock %}
+{% block role_display %}{% if request.user.userprofile.is_manager %}Store Manager{% else %}Salesperson{% endif %}{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    {% if request.user.userprofile.is_manager %}
+    --role-primary: #1b5e20;
+    --role-accent: #4dd0e1;
+    --role-primary-rgb: 27, 94, 32;
+    {% else %}
+    --role-primary: #0277bd;
+    --role-accent: #ff7043;
+    --role-primary-rgb: 2, 119, 189;
+    {% endif %}
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}{% if request.user.userprofile.is_manager %}Store Manager{% else %}Salesperson{% endif %}{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_sales.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-shopping-cart me-2"></i>Sales Dashboard</h2>
+    </div>
+    {% if request.user.userprofile.is_manager %}
+    <div class="card mb-4">
+        <div class="card-body d-flex flex-wrap gap-2">
+            <a href="{% url 'mm_sales_analysis' %}" class="btn btn-outline-success">
+                <i class="fas fa-chart-line me-2"></i>Sales Analysis
+            </a>
+            <a href="{% url 'mm_sales_records' %}" class="btn btn-outline-success">
+                <i class="fas fa-receipt me-2"></i>Sales Records
+            </a>
+        </div>
+    </div>
+    {% endif %}
+    
+    <div class="card">
+        <div class="card-body">
+            <h3>Welcome to Sales Management</h3>
+            <p>This is where you can manage sales transactions, invoices, and customer orders.</p>
+            <p class="text-muted">Use the sidebar menu to navigate to different sales functions.</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

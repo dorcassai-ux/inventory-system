@@ -1,0 +1,118 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Pay Salary - Payroll - Inventory Management System{% endblock %}
+{% block role_name %}accountant{% endblock %}
+{% block role_display %}Accountant{% endblock %}
+{% block role_styles %}
+<style>:root { --role-primary: #4a148c; --role-accent: #a5f3fc; }</style>
+{% endblock %}
+{% block sidebar_title %}Payroll{% endblock %}
+{% block sidebar_menu %}
+{% include 'payroll/includes/payroll_sidebar_menu.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-money-check-alt me-2"></i>Pay Salary{% if employee %} – {{ employee.name }}{% endif %}</h2>
+        <a href="{% url 'payroll:employee_list' %}" class="btn btn-outline-secondary">Back to employees</a>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="post" id="salaryForm">
+                {% csrf_token %}
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Employee</label>
+                        {{ form.employee }}
+                        {% if form.employee.errors %}<div class="text-danger small">{{ form.employee.errors.0 }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Payment Period</label>
+                        {{ form.payment_period }}
+                        {% if form.payment_period.errors %}<div class="text-danger small">{{ form.payment_period.errors.0 }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Payment Date</label>
+                        {{ form.payment_date }}
+                        {% if form.payment_date.errors %}<div class="text-danger small">{{ form.payment_date.errors.0 }}</div>{% endif %}
+                    </div>
+                    <div class="col-12"><h6 class="mb-2">Earnings</h6></div>
+                    <div class="col-md-4">
+                        <label class="form-label">Basic Salary</label>
+                        <input type="number" name="basic_salary" id="id_basic_salary" class="form-control form-control-sm salary-input" step="0.01" min="0" value="{{ form.basic_salary.value|default:'0' }}" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Overtime</label>
+                        <input type="number" name="overtime" id="id_overtime" class="form-control form-control-sm salary-input" step="0.01" min="0" value="{{ form.overtime.value|default:'0' }}">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Bonus</label>
+                        <input type="number" name="bonus" id="id_bonus" class="form-control form-control-sm salary-input" step="0.01" min="0" value="{{ form.bonus.value|default:'0' }}">
+                    </div>
+                    <div class="col-12"><h6 class="mb-2">Deductions</h6></div>
+                    <div class="col-md-3">
+                        <label class="form-label">PAYE Tax</label>
+                        <input type="number" name="paye_tax" id="id_paye_tax" class="form-control form-control-sm deduction-input" step="0.01" min="0" value="{{ form.paye_tax.value|default:'0' }}">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Employee SSNIT</label>
+                        <input type="number" name="employee_ssnit" id="id_employee_ssnit" class="form-control form-control-sm deduction-input" step="0.01" min="0" value="{{ form.employee_ssnit.value|default:'0' }}">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Employer SSNIT</label>
+                        <input type="number" name="employer_ssnit" id="id_employer_ssnit" class="form-control form-control-sm deduction-input" step="0.01" min="0" value="{{ form.employer_ssnit.value|default:'0' }}">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Other Deductions</label>
+                        <input type="number" name="other_deductions" id="id_other_deductions" class="form-control form-control-sm deduction-input" step="0.01" min="0" value="{{ form.other_deductions.value|default:'0' }}">
+                    </div>
+                    <div class="col-12">
+                        <div class="alert alert-info py-2 mb-0">
+                            <strong>Total Earnings:</strong> <span id="totalEarnings">0.00</span> &nbsp;|&nbsp;
+                            <strong>Total Deductions:</strong> <span id="totalDeductions">0.00</span> &nbsp;|&nbsp;
+                            <strong>Net Pay:</strong> <span id="netPay" class="fw-bold">0.00</span>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Payment Method</label>
+                        {{ form.payment_method }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Reference</label>
+                        {{ form.reference }}
+                    </div>
+                    <div class="col-12">
+                        <button type="submit" name="action" value="draft" class="btn btn-outline-secondary">Save as Draft</button>
+                        <button type="submit" name="action" value="approve_and_pay" class="btn btn-success">Approve & Pay</button>
+                        <a href="{% url 'payroll:payment_list' %}" class="btn btn-link">Cancel</a>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+(function() {
+    function num(id) { return parseFloat(document.getElementById(id).value) || 0; }
+    function update() {
+        var basic = num('id_basic_salary'), overtime = num('id_overtime'), bonus = num('id_bonus');
+        var paye = num('id_paye_tax'), empSsnit = num('id_employee_ssnit'), other = num('id_other_deductions');
+        var totalEarnings = basic + overtime + bonus;
+        var totalDeductions = paye + empSsnit + other;
+        var netPay = totalEarnings - totalDeductions;
+        document.getElementById('totalEarnings').textContent = totalEarnings.toFixed(2);
+        document.getElementById('totalDeductions').textContent = totalDeductions.toFixed(2);
+        document.getElementById('netPay').textContent = netPay.toFixed(2);
+    }
+    ['id_basic_salary','id_overtime','id_bonus','id_paye_tax','id_employee_ssnit','id_employer_ssnit','id_other_deductions'].forEach(function(id) {
+        var el = document.getElementById(id);
+        if (el) el.addEventListener('input', update);
+    });
+    update();
+})();
+</script>
+{% endblock %}

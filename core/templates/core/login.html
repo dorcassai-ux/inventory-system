@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Inventory Management System</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background:
+                radial-gradient(circle at 20% 20%, rgba(56, 189, 248, 0.35), transparent 45%),
+                radial-gradient(circle at 80% 10%, rgba(99, 102, 241, 0.35), transparent 40%),
+                radial-gradient(circle at 70% 80%, rgba(16, 185, 129, 0.25), transparent 45%),
+                linear-gradient(135deg, #0f172a 0%, #111827 45%, #1f2937 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .login-container {
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-radius: 16px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+            padding: 40px;
+            width: 100%;
+            max-width: 400px;
+        }
+        
+        .login-header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        .login-header h1 {
+            color: #f8fafc;
+            font-size: 28px;
+            margin-bottom: 8px;
+            letter-spacing: 0.2px;
+        }
+        
+        .login-header p {
+            color: rgba(241, 245, 249, 0.85);
+            font-size: 14px;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #e2e8f0;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .input-wrap {
+            position: relative;
+        }
+        
+        .form-group input {
+            width: 100%;
+            padding: 12px 42px 12px 14px;
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            background: rgba(255, 255, 255, 0.16);
+            color: #f8fafc;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.2s, background 0.2s;
+        }
+        
+        .form-group input:focus {
+            outline: none;
+            border-color: rgba(56, 189, 248, 0.9);
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .form-group input::placeholder {
+            color: rgba(226, 232, 240, 0.8);
+        }
+
+        .toggle-password {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            border: none;
+            background: transparent;
+            color: rgba(226, 232, 240, 0.9);
+            cursor: pointer;
+            width: 28px;
+            height: 28px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 6px;
+        }
+
+        .toggle-password:hover {
+            background: rgba(255, 255, 255, 0.15);
+        }
+        
+        .btn-login {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, #0ea5e9 0%, #6366f1 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        
+        .btn-login:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 24px rgba(14, 165, 233, 0.45);
+        }
+        
+        .btn-login:active {
+            transform: translateY(0);
+        }
+        
+        .error-message {
+            background: rgba(254, 226, 226, 0.95);
+            color: #b91c1c;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-size: 14px;
+            border-left: 4px solid #b91c1c;
+        }
+        
+        .form-errors {
+            background: rgba(254, 226, 226, 0.95);
+            color: #b91c1c;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+        
+        .form-errors ul {
+            margin-left: 20px;
+        }
+        
+        .form-errors li {
+            margin-bottom: 4px;
+        }
+
+        @media (max-width: 576px) {
+            body {
+                padding: 12px;
+                align-items: flex-start;
+            }
+            .login-container {
+                padding: 20px 16px;
+                border-radius: 10px;
+                margin-top: 16px;
+            }
+            .login-header h1 {
+                font-size: 22px;
+            }
+            .form-group input {
+                font-size: 16px; /* prevent iOS zoom on focus */
+            }
+            .btn-login {
+                min-height: 44px;
+            }
+        }
+    </style>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css" integrity="sha512-z3gLpd7yknf1YoNbCzqRKc4qyor8gaKU1qmn+CShxbuBusANI9QpRohGBreCFkKxLhei6S9CQXFEbbKuqLg0DA==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+</head>
+<body>
+    <div class="login-container">
+        <div class="login-header">
+            <h1>Inventory System</h1>
+            <p>Sign in to your account</p>
+        </div>
+        
+        {% if form.errors %}
+            <div class="form-errors">
+                {% if form.non_field_errors %}
+                    <ul>
+                        {% for error in form.non_field_errors %}
+                            <li>{{ error }}</li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p>Please correct the errors below.</p>
+                {% endif %}
+            </div>
+        {% endif %}
+        
+        <form method="post" action="{% url 'login' %}">
+            {% csrf_token %}
+            
+            <div class="form-group">
+                <label for="id_username">Username</label>
+                <div class="input-wrap">
+                    <input type="text" name="username" id="id_username" placeholder="Enter username" autocomplete="username" inputmode="text" required autofocus>
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <label for="id_password">Password</label>
+                <div class="input-wrap">
+                    <input type="password" name="password" id="id_password" placeholder="Enter password" autocomplete="current-password" required>
+                    <button type="button" class="toggle-password" id="togglePassword" aria-label="Show password">
+                        <i class="fa-regular fa-eye"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <input type="hidden" name="next" value="{{ next }}">
+            
+            <button type="submit" class="btn-login">Sign In</button>
+        </form>
+    </div>
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function () {
+                navigator.serviceWorker.register('/service-worker.js').catch(function () {});
+            });
+        }
+
+        (function () {
+            const passwordInput = document.getElementById('id_password');
+            const toggleBtn = document.getElementById('togglePassword');
+            if (!passwordInput || !toggleBtn) return;
+            toggleBtn.addEventListener('click', function () {
+                const hidden = passwordInput.type === 'password';
+                passwordInput.type = hidden ? 'text' : 'password';
+                toggleBtn.setAttribute('aria-label', hidden ? 'Hide password' : 'Show password');
+                toggleBtn.innerHTML = hidden
+                    ? '<i class="fa-regular fa-eye-slash"></i>'
+                    : '<i class="fa-regular fa-eye"></i>';
+            });
+        })();
+    </script>
+</body>
+</html>

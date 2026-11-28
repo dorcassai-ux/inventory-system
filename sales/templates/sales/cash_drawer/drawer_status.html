@@ -1,0 +1,425 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Cash Drawer Status - Inventory Management System{% endblock %}
+
+{% block role_name %}sales{% endblock %}
+{% block role_display %}Salesperson{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #0277bd;
+    --role-accent: #ff7043;
+    --role-primary-rgb: 2, 119, 189;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Salesperson{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_sales.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-money-bill-alt me-2"></i>Cash Drawer Status</h2>
+        <div class="btn-group">
+            <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-left me-2"></i>Back
+            </a>
+            <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#cashDropModal">
+                <i class="fas fa-arrow-down me-2"></i>Cash Drop
+            </button>
+            <button class="btn btn-warning" data-bs-toggle="modal" data-bs-target="#paidOutModal">
+                <i class="fas fa-arrow-right me-2"></i>Paid Out
+            </button>
+            <a href="{% url 'close_drawer' %}" class="btn btn-danger">
+                <i class="fas fa-lock me-2"></i>Close Drawer
+            </a>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <!-- Expected Balance Card (Calculated from Transactions) -->
+        <div class="col-md-4">
+            <div class="card border-info">
+                <div class="card-body text-center">
+                    <h6 class="text-muted mb-2">Expected Balance</h6>
+                    <h2 class="text-info mb-0">GH₵ {{ drawer.expected_balance|floatformat:2 }}</h2>
+                    <small class="text-muted">From transactions</small>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Current Balance Card (Physical Count) -->
+        <div class="col-md-4">
+            <div class="card border-primary">
+                <div class="card-body text-center">
+                    <h6 class="text-muted mb-2">Current Balance</h6>
+                    <h2 class="text-primary mb-0">GH₵ {{ drawer.current_balance|floatformat:2 }}</h2>
+                    <small class="text-muted">Physical count</small>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Opening Float Card -->
+        <div class="col-md-4">
+            <div class="card border-success">
+                <div class="card-body text-center">
+                    <h6 class="text-muted mb-2">Opening Float</h6>
+                    <h2 class="text-success mb-0">GH₵ {{ drawer.opening_float|floatformat:2 }}</h2>
+                    <small class="text-muted">Starting cash</small>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Expected Balance Calculation Breakdown -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-light">
+                    <h6 class="mb-0"><i class="fas fa-calculator me-2"></i>Expected Balance Calculation</h6>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <table class="table table-sm table-borderless">
+                                <tr>
+                                    <td>
+                                        <strong>Opening Float:</strong>
+                                        <br><small class="text-muted">Starting cash in drawer</small>
+                                    </td>
+                                    <td class="text-end align-middle">GH₵ {{ drawer.opening_float|floatformat:2 }}</td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        + <strong>Cash Sales:</strong>
+                                        <br><small class="text-muted">Money received from sales</small>
+                                    </td>
+                                    <td class="text-end align-middle text-success">+ GH₵ {{ drawer.total_cash_sales|floatformat:2 }}</td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        - <strong>Cash Refunds:</strong>
+                                        <br><small class="text-muted">Money returned to customers</small>
+                                    </td>
+                                    <td class="text-end align-middle text-danger">- GH₵ {{ drawer.total_cash_refunds|floatformat:2 }}</td>
+                                </tr>
+                            </table>
+                        </div>
+                        <div class="col-md-6">
+                            <table class="table table-sm table-borderless">
+                                <tr>
+                                    <td>
+                                        - <strong>Cash Drops:</strong>
+                                        <br><small class="text-muted">Cash moved to safe/vault</small>
+                                    </td>
+                                    <td class="text-end align-middle text-danger">- GH₵ {{ drawer.total_cash_drops|floatformat:2 }}</td>
+                                </tr>
+                                <tr>
+                                    <td>
+                                        - <strong>Paid Outs:</strong>
+                                        <br><small class="text-muted">Expenses paid from drawer</small>
+                                    </td>
+                                    <td class="text-end align-middle text-danger">- GH₵ {{ drawer.total_paid_outs|floatformat:2 }}</td>
+                                </tr>
+                                <tr class="border-top">
+                                    <td>
+                                        <strong>= Expected Balance:</strong>
+                                        <br><small class="text-muted">What should be in drawer</small>
+                                    </td>
+                                    <td class="text-end align-middle"><strong class="text-info">GH₵ {{ drawer.expected_balance|floatformat:2 }}</strong></td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="alert alert-info mb-0 mt-2">
+                        <small><i class="fas fa-info-circle me-1"></i><strong>Note:</strong> Expected Balance is calculated from transaction history. Current Balance comes from physical counting and is only updated when you count the drawer.</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <!-- Session Totals -->
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0"><i class="fas fa-chart-line me-2"></i>Session Totals</h5>
+                </div>
+                <div class="card-body">
+                    <table class="table table-sm">
+                        <tr>
+                            <td>
+                                <strong>Cash Sales:</strong>
+                                <br><small class="text-muted"><i class="fas fa-info-circle me-1"></i>Total cash received from completed sales</small>
+                            </td>
+                            <td class="text-end align-middle">
+                                <strong class="text-success">GH₵ {{ drawer.total_cash_sales|floatformat:2 }}</strong>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>
+                                <strong>Cash Refunds:</strong>
+                                <br><small class="text-muted"><i class="fas fa-info-circle me-1"></i>Cash returned to customers for returns</small>
+                            </td>
+                            <td class="text-end align-middle">
+                                <strong class="text-danger">GH₵ {{ drawer.total_cash_refunds|floatformat:2 }}</strong>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>
+                                <strong>Cash Drops:</strong>
+                                <br><small class="text-muted"><i class="fas fa-info-circle me-1"></i>Cash removed from drawer to safe/vault</small>
+                            </td>
+                            <td class="text-end align-middle">
+                                <strong class="text-warning">GH₵ {{ drawer.total_cash_drops|floatformat:2 }}</strong>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>
+                                <strong>Paid Outs:</strong>
+                                <br><small class="text-muted"><i class="fas fa-info-circle me-1"></i>Petty cash or expenses paid from drawer</small>
+                            </td>
+                            <td class="text-end align-middle">
+                                <strong class="text-info">GH₵ {{ drawer.total_paid_outs|floatformat:2 }}</strong>
+                            </td>
+                        </tr>
+                        <tr class="table-active">
+                            <td>
+                                <strong>Net Change:</strong>
+                                <br><small class="text-muted">Expected balance after all transactions</small>
+                            </td>
+                            <td class="text-end align-middle">
+                                <strong>GH₵ {{ drawer.expected_balance|floatformat:2 }}</strong>
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Drawer Info -->
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0">Drawer Information</h5>
+                </div>
+                <div class="card-body">
+                    <p><strong>Drawer ID:</strong> {{ drawer.drawer_id }}</p>
+                    <p><strong>Opened:</strong> {{ drawer.opened_at|date:"M d, Y H:i" }}</p>
+                    <p><strong>Status:</strong> 
+                        <span class="badge bg-success">{{ drawer.get_status_display }}</span>
+                    </p>
+                    <p><strong>Last Activity:</strong> {{ drawer.last_activity|timesince }} ago</p>
+                    {% if drawer.opening_notes %}
+                    <p><strong>Opening Notes:</strong> {{ drawer.opening_notes }}</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Transactions -->
+    <div class="card mt-4">
+        <div class="card-header bg-light">
+            <h5 class="mb-0">Recent Transactions</h5>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Type</th>
+                            <th>Description</th>
+                            <th class="text-end">Amount</th>
+                            <th>Created By</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for transaction in recent_transactions %}
+                        <tr>
+                            <td>{{ transaction.created_at|date:"H:i" }}</td>
+                            <td>
+                                <span class="badge bg-{% if transaction.transaction_type == 'sale' %}success{% elif transaction.transaction_type == 'refund' %}danger{% elif transaction.transaction_type == 'drop' %}warning{% else %}info{% endif %}">
+                                    {{ transaction.get_transaction_type_display }}
+                                </span>
+                            </td>
+                            <td>{{ transaction.description }}</td>
+                            <td class="text-end">
+                                <strong class="{% if transaction.transaction_type in 'sale,float' %}text-success{% else %}text-danger{% endif %}">
+                                    {% if transaction.transaction_type in 'sale,float' %}+{% else %}-{% endif %}GH₵ {{ transaction.amount|floatformat:2 }}
+                                </strong>
+                            </td>
+                            <td>
+                                <div>{{ transaction.created_by.get_full_name|default:transaction.created_by.username }}</div>
+                                {% if transaction.instructed_by %}
+                                <small class="text-muted">Instructed by: {{ transaction.instructed_by.get_full_name|default:transaction.instructed_by.username }}</small>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="5" class="text-center text-muted">No transactions yet</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% if transactions_page.has_other_pages %}
+        <div class="card-footer d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <span class="text-muted">Page {{ transactions_page.number }} of {{ transactions_page.paginator.num_pages }} ({{ transactions_page.paginator.count }} transactions)</span>
+            <ul class="pagination pagination-sm mb-0">
+                {% if transactions_page.has_previous %}
+                <li class="page-item"><a class="page-link" href="?page={{ transactions_page.previous_page_number }}">Previous</a></li>
+                {% endif %}
+                {% if transactions_page.has_next %}
+                <li class="page-item"><a class="page-link" href="?page={{ transactions_page.next_page_number }}">Next</a></li>
+                {% endif %}
+            </ul>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Cash Drop Modal -->
+<div class="modal fade" id="cashDropModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="fas fa-arrow-down me-2"></i>Cash Drop</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="cashDropForm">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Amount (GH₵) <span class="text-danger">*</span></label>
+                        <input type="number" class="form-control" name="amount" step="0.01" min="0.01" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Instructed By (Manager/Supervisor) <span class="text-danger">*</span></label>
+                        <select class="form-select" name="instructed_by" required>
+                            <option value="">-- Select Manager/Supervisor --</option>
+                            {% for manager in managers %}
+                            <option value="{{ manager.id }}">{{ manager.get_full_name|default:manager.username }}</option>
+                            {% endfor %}
+                        </select>
+                        <small class="text-muted">Who authorized this cash drop?</small>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Description</label>
+                        <input type="text" class="form-control" name="description" placeholder="Reason for cash drop...">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Notes</label>
+                        <textarea class="form-control" name="notes" rows="2"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-success">Record Cash Drop</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Paid Out Modal -->
+<div class="modal fade" id="paidOutModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="fas fa-arrow-right me-2"></i>Paid Out</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="paidOutForm">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Amount (GH₵) <span class="text-danger">*</span></label>
+                        <input type="number" class="form-control" name="amount" step="0.01" min="0.01" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Instructed By (Manager/Supervisor) <span class="text-danger">*</span></label>
+                        <select class="form-select" name="instructed_by" required>
+                            <option value="">-- Select Manager/Supervisor --</option>
+                            {% for manager in managers %}
+                            <option value="{{ manager.id }}">{{ manager.get_full_name|default:manager.username }}</option>
+                            {% endfor %}
+                        </select>
+                        <small class="text-muted">Who authorized this paid out?</small>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Description <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" name="description" placeholder="What is this payment for?" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Notes</label>
+                        <textarea class="form-control" name="notes" rows="2"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-warning">Record Paid Out</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+// Cash Drop Form
+document.getElementById('cashDropForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const formData = new FormData(this);
+    
+    fetch('{% url "cash_drop" %}', {
+        method: 'POST',
+        body: formData,
+        headers: {
+            'X-CSRFToken': formData.get('csrfmiddlewaretoken')
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert(data.message);
+            location.reload();
+        } else {
+            alert(data.error || 'Error recording cash drop');
+        }
+    });
+});
+
+// Paid Out Form
+document.getElementById('paidOutForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const formData = new FormData(this);
+    
+    fetch('{% url "paid_out" %}', {
+        method: 'POST',
+        body: formData,
+        headers: {
+            'X-CSRFToken': formData.get('csrfmiddlewaretoken')
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert(data.message);
+            location.reload();
+        } else {
+            alert(data.error || 'Error recording paid out');
+        }
+    });
+});
+</script>
+{% endblock %}

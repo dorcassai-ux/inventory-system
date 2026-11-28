@@ -1,0 +1,256 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tax Invoice {{ invoice.invoice_number }}</title>
+    <style>
+        @media print {
+            body { margin: 0; }
+            .no-print { display: none; }
+            @page { margin: 15mm; size: A4; }
+        }
+        body {
+            font-family: Arial, sans-serif;
+            font-size: 12px;
+            max-width: 210mm;
+            margin: 0 auto;
+            padding: 20px;
+            line-height: 1.6;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            border-bottom: 3px solid #000;
+            padding-bottom: 20px;
+            margin-bottom: 30px;
+        }
+        .store-info h1 {
+            font-size: 24px;
+            margin: 0 0 10px 0;
+        }
+        .invoice-info {
+            text-align: right;
+        }
+        .invoice-info h2 {
+            font-size: 28px;
+            margin: 0 0 10px 0;
+            color: #333;
+        }
+        .billing-section {
+            display: flex;
+            justify-content: space-between;
+            margin: 30px 0;
+        }
+        .billing-box {
+            width: 48%;
+            border: 1px solid #ddd;
+            padding: 15px;
+            background: #f9f9f9;
+        }
+        .billing-box h3 {
+            margin-top: 0;
+            font-size: 14px;
+            border-bottom: 1px solid #ddd;
+            padding-bottom: 5px;
+        }
+        .items-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+        .items-table th {
+            background: #333;
+            color: white;
+            padding: 12px;
+            text-align: left;
+            font-size: 11px;
+        }
+        .items-table td {
+            padding: 10px 12px;
+            border-bottom: 1px solid #ddd;
+        }
+        .items-table .text-right {
+            text-align: right;
+        }
+        .totals-section {
+            width: 100%;
+            margin-top: 20px;
+        }
+        .totals-table {
+            width: 300px;
+            margin-left: auto;
+            border-collapse: collapse;
+        }
+        .totals-table td {
+            padding: 8px 15px;
+            border-bottom: 1px solid #ddd;
+        }
+        .totals-table .label {
+            text-align: right;
+            font-weight: bold;
+        }
+        .totals-table .amount {
+            text-align: right;
+        }
+        .total-row {
+            background: #333;
+            color: white;
+            font-weight: bold;
+            font-size: 14px;
+        }
+        .footer {
+            margin-top: 40px;
+            padding-top: 20px;
+            border-top: 2px solid #ddd;
+            font-size: 10px;
+            color: #666;
+        }
+        .payment-terms {
+            background: #f0f0f0;
+            padding: 15px;
+            margin: 20px 0;
+            border-left: 4px solid #333;
+        }
+        .gra-info {
+            background: #fff3cd;
+            padding: 10px;
+            margin: 15px 0;
+            border: 1px solid #ffc107;
+            font-size: 11px;
+        }
+        .no-print {
+            text-align: center;
+            margin: 20px 0;
+        }
+        .no-print button {
+            padding: 10px 20px;
+            margin: 5px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div class="no-print">
+        <button onclick="window.print()">🖨️ Print Invoice</button>
+        <a href="{% url 'dashboard' %}"><button>← Back to Dashboard</button></a>
+    </div>
+
+    <div class="header">
+        <div class="store-info">
+            {% if invoice.store_name %}<h1>{{ invoice.store_name }}</h1>{% endif %}
+            <p>{{ invoice.store_address }}</p>
+            {% if invoice.store_phone %}<p>Tel: {{ invoice.store_phone }}</p>{% endif %}
+            {% if invoice.store_email %}<p>Email: {{ invoice.store_email }}</p>{% endif %}
+            {% if invoice.store_tin %}<p><strong>TIN:</strong> {{ invoice.store_tin }}</p>{% endif %}
+        </div>
+        <div class="invoice-info">
+            <h2>TAX INVOICE</h2>
+            <p><strong>Invoice #:</strong> {{ invoice.invoice_number }}</p>
+            <p><strong>Date:</strong> {{ invoice.issued_at|date:"d F Y" }}</p>
+            {% if invoice.gra_reference %}
+            <p><strong>GRA Ref:</strong> {{ invoice.gra_reference }}</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="billing-section">
+        <div class="billing-box">
+            <h3>Bill To:</h3>
+            <p><strong>{{ invoice.customer.name }}</strong></p>
+            <p>{{ invoice.billing_address|linebreaks }}</p>
+            {% if invoice.customer.phone %}<p>Tel: {{ invoice.customer.phone }}</p>{% endif %}
+            {% if invoice.customer.email %}<p>Email: {{ invoice.customer.email }}</p>{% endif %}
+        </div>
+        <div class="billing-box">
+            <h3>Ship To:</h3>
+            {% if invoice.shipping_address %}
+            <p>{{ invoice.shipping_address|linebreaks }}</p>
+            {% else %}
+            <p>Same as billing address</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <table class="items-table">
+        <thead>
+            <tr>
+                <th>Description</th>
+                <th class="text-right">Quantity</th>
+                <th class="text-right">Unit Price</th>
+                <th class="text-right">Discount</th>
+                <th class="text-right">Tax</th>
+                <th class="text-right">Total</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in sale_items %}
+            <tr>
+                <td>{{ item.product.name }}</td>
+                <td class="text-right">{{ item.quantity }} {{ item.product.unit }}</td>
+                <td class="text-right">GH₵ {{ item.unit_price|default:0|floatformat:2 }}</td>
+                <td class="text-right">GH₵ {{ item.discount|floatformat:2 }}</td>
+                <td class="text-right">GH₵ {{ item.vat_amount|default:0|floatformat:2 }}</td>
+                <td class="text-right">GH₵ {{ item.line_total|default:0|floatformat:2 }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <div class="totals-section">
+        <table class="totals-table">
+            <tr>
+                <td class="label">Subtotal:</td>
+                <td class="amount">GH₵ {{ invoice.subtotal|floatformat:2 }}</td>
+            </tr>
+            {% if invoice.discount_amount > 0 %}
+            <tr>
+                <td class="label">Discount:</td>
+                <td class="amount">-GH₵ {{ invoice.discount_amount|floatformat:2 }}</td>
+            </tr>
+            {% endif %}
+            {% if sale_taxes %}
+                {% for t in sale_taxes %}
+                <tr>
+                    <td class="label">{{ t.tax_name }} ({{ t.rate_percent|floatformat:2 }}%):</td>
+                    <td class="amount">GH₵ {{ t.tax_amount|floatformat:2 }}</td>
+                </tr>
+                {% endfor %}
+            {% else %}
+            <tr>
+                <td class="label">Tax:</td>
+                <td class="amount">GH₵ {{ invoice.total_tax|floatformat:2 }}</td>
+            </tr>
+            {% endif %}
+            <tr class="total-row">
+                <td class="label">TOTAL:</td>
+                <td class="amount">GH₵ {{ invoice.total_amount|floatformat:2 }}</td>
+            </tr>
+        </table>
+    </div>
+
+    <div class="payment-terms">
+        <h4>Payment Terms:</h4>
+        <p><strong>{{ invoice.payment_terms }}</strong></p>
+        <p><strong>Due Date:</strong> {{ invoice.due_date|date:"d F Y" }}</p>
+    </div>
+
+    {% if invoice.gra_reference or invoice.is_fiscal %}
+    <div class="gra-info">
+        <p><strong>GRA Compliance Information:</strong></p>
+        {% if invoice.gra_reference %}<p>GRA Reference: {{ invoice.gra_reference }}</p>{% endif %}
+        {% if invoice.is_fiscal %}<p>Fiscal Invoice - GRA Compliant</p>{% endif %}
+        {% if invoice.vat_registration_number %}<p>VAT Registration: {{ invoice.vat_registration_number }}</p>{% endif %}
+    </div>
+    {% endif %}
+
+    <div class="footer">
+        <p><strong>Thank you for your business!</strong></p>
+        <p>This invoice was generated on {{ invoice.issued_at|date:"d F Y \a\t H:i" }}</p>
+        <p>Issued by: {{ invoice.issued_by.get_full_name|default:invoice.issued_by.username }}</p>
+        <p>For any queries, please contact us at {{ invoice.store_phone|default:"our store" }}</p>
+    </div>
+</body>
+</html>

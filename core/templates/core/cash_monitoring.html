@@ -1,0 +1,528 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Cash Monitoring - Manager Dashboard{% endblock %}
+
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Manager{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #1b5e20;
+    --role-accent: #4dd0e1;
+    --role-primary-rgb: 27, 94, 32;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Store Manager{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-money-bill-wave me-2"></i>Cash Monitoring Dashboard</h2>
+        <div>
+            <button class="btn btn-primary" onclick="location.reload()">
+                <i class="fas fa-sync-alt me-2"></i>Refresh
+            </button>
+        </div>
+    </div>
+
+    <!-- Alert for Discrepancies -->
+    {% if drawers_with_discrepancies %}
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <h5><i class="fas fa-exclamation-triangle me-2"></i>Discrepancy Alert!</h5>
+        <p class="mb-0">The following drawers have discrepancies over GH₵ 10:</p>
+        <ul class="mb-0 mt-2">
+            {% for drawer in drawers_with_discrepancies %}
+            <li>
+                <strong>{{ drawer.user.get_full_name|default:drawer.user.username }}</strong> 
+                ({{ drawer.drawer_id }}): 
+                <span class="{% if drawer.discrepancy > 0 %}text-success{% else %}text-danger{% endif %}">
+                    {% if drawer.discrepancy > 0 %}+{% endif %}GH₵ {{ drawer.discrepancy|floatformat:2 }}
+                </span>
+            </li>
+            {% endfor %}
+        </ul>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    {% endif %}
+
+    <!-- Summary Cards -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card border-primary">
+                <div class="card-body">
+                    <h6 class="text-muted mb-2">Total Open Balance</h6>
+                    <h3 class="text-primary mb-0">GH₵ {{ total_open_balance|floatformat:2 }}</h3>
+                    <small class="text-muted">{{ open_drawers|length }} drawer{{ open_drawers|length|pluralize }} open</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-info">
+                <div class="card-body">
+                    <h6 class="text-muted mb-2">Total Expected</h6>
+                    <h3 class="text-info mb-0">GH₵ {{ total_expected|floatformat:2 }}</h3>
+                    <small class="text-muted">Based on transactions</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-success">
+                <div class="card-body">
+                    <h6 class="text-muted mb-2">Today's Cash Sales</h6>
+                    <h3 class="text-success mb-0">GH₵ {{ today_total_sales|floatformat:2 }}</h3>
+                    <small class="text-muted">All drawers today</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-warning">
+                <div class="card-body">
+                    <h6 class="text-muted mb-2">Today's Refunds</h6>
+                    <h3 class="text-warning mb-0">GH₵ {{ today_total_refunds|floatformat:2 }}</h3>
+                    <small class="text-muted">{{ today_closed_drawers }} drawer{{ today_closed_drawers|pluralize }} closed</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Session Totals -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0">Session Totals (All Open Drawers)</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row text-center">
+                        <div class="col-md-3">
+                            <h6 class="text-muted">Cash Sales</h6>
+                            <h4 class="text-success">GH₵ {{ total_cash_sales|floatformat:2 }}</h4>
+                        </div>
+                        <div class="col-md-3">
+                            <h6 class="text-muted">Cash Refunds</h6>
+                            <h4 class="text-danger">GH₵ {{ total_cash_refunds|floatformat:2 }}</h4>
+                        </div>
+                        <div class="col-md-3">
+                            <h6 class="text-muted">Cash Drops</h6>
+                            <h4 class="text-warning">GH₵ {{ total_cash_drops|floatformat:2 }}</h4>
+                        </div>
+                        <div class="col-md-3">
+                            <h6 class="text-muted">Paid Outs</h6>
+                            <h4 class="text-info">GH₵ {{ total_paid_outs|floatformat:2 }}</h4>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Open Drawers Table -->
+    <div class="card mb-4">
+        <div class="card-header bg-light">
+            <h5 class="mb-0">
+                <i class="fas fa-unlock me-2"></i>Open Drawers ({{ open_drawers|length }})
+            </h5>
+        </div>
+        <div class="card-body">
+            {% if open_drawers %}
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Drawer ID</th>
+                            <th>Cashier</th>
+                            <th>Opened</th>
+                            <th class="text-end">Current Balance</th>
+                            <th class="text-end">Expected Balance</th>
+                            <th class="text-end">Cash Sales</th>
+                            <th class="text-end">Cash Drops</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for drawer in open_drawers %}
+                        <tr>
+                            <td><strong>{{ drawer.drawer_id }}</strong></td>
+                            <td>{{ drawer.user.get_full_name|default:drawer.user.username }}</td>
+                            <td>{{ drawer.opened_at|date:"M d, H:i" }}</td>
+                            <td class="text-end">
+                                <strong class="text-primary">GH₵ {{ drawer.current_balance|floatformat:2 }}</strong>
+                            </td>
+                            <td class="text-end">
+                                <strong class="text-info">GH₵ {{ drawer.expected_balance|floatformat:2 }}</strong>
+                            </td>
+                            <td class="text-end">
+                                <span class="text-success">GH₵ {{ drawer.total_cash_sales|floatformat:2 }}</span>
+                            </td>
+                            <td class="text-end">
+                                <span class="text-warning">GH₵ {{ drawer.total_cash_drops|floatformat:2 }}</span>
+                            </td>
+                            <td>
+                                {% if drawer.is_locked %}
+                                    <span class="badge bg-danger">Locked</span>
+                                {% else %}
+                                    <span class="badge bg-success">Open</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <a href="{% url 'cash_monitoring_drawer_detail' drawer.id %}" class="btn btn-sm btn-primary" title="View Details">
+                                    <i class="fas fa-eye"></i>
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="alert alert-info text-center">
+                <i class="fas fa-info-circle me-2"></i>No open drawers at this time.
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Cash Drawer Records (full list with filters and pagination) -->
+    <div class="card mb-4">
+        <div class="card-header bg-light d-flex justify-content-between align-items-center flex-wrap">
+            <h5 class="mb-0"><i class="fas fa-cash-register me-2"></i>Cash Drawer Records</h5>
+        </div>
+        <div class="card-body">
+            <form method="get" class="row g-2 mb-3">
+                <div class="col-md-2">
+                    <label class="form-label small">From</label>
+                    <input type="date" name="drawer_date_from" class="form-control form-control-sm" value="{{ drawer_date_from }}">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small">To</label>
+                    <input type="date" name="drawer_date_to" class="form-control form-control-sm" value="{{ drawer_date_to }}">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small">Cashier</label>
+                    <select name="drawer_cashier" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        {% for u in drawer_cashiers %}
+                        <option value="{{ u.id }}" {% if drawer_cashier_id == u.id %}selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small">Status</label>
+                    <select name="drawer_status" class="form-select form-select-sm">
+                        <option value="" {% if not drawer_status_filter %}selected{% endif %}>All</option>
+                        <option value="open" {% if drawer_status_filter == 'open' %}selected{% endif %}>Open</option>
+                        <option value="closed" {% if drawer_status_filter == 'closed' %}selected{% endif %}>Closed</option>
+                    </select>
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+                </div>
+                <input type="hidden" name="tx_date_from" value="{{ tx_date_from }}">
+                <input type="hidden" name="tx_date_to" value="{{ tx_date_to }}">
+                <input type="hidden" name="tx_type" value="{{ tx_type }}">
+                <input type="hidden" name="tx_cashier" value="{{ tx_cashier }}">
+                <input type="hidden" name="tx_page" value="{{ tx_page_obj.number }}">
+            </form>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover">
+                    <thead>
+                        <tr>
+                            <th>Drawer ID</th>
+                            <th>Cashier</th>
+                            <th>Opened</th>
+                            <th>Closed</th>
+                            <th class="text-end">Opening Float</th>
+                            <th class="text-end">Sales</th>
+                            <th class="text-end">Refunds</th>
+                            <th class="text-end">Drops</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for d in drawer_page_obj %}
+                        <tr>
+                            <td><strong>{{ d.drawer_id }}</strong></td>
+                            <td>{{ d.user.get_full_name|default:d.user.username }}</td>
+                            <td>{{ d.opened_at|date:"Y-m-d H:i" }}</td>
+                            <td>{% if d.closed_at %}{{ d.closed_at|date:"Y-m-d H:i" }}{% else %}—{% endif %}</td>
+                            <td class="text-end">GH₵ {{ d.opening_float|floatformat:2 }}</td>
+                            <td class="text-end">GH₵ {{ d.total_cash_sales|floatformat:2 }}</td>
+                            <td class="text-end">GH₵ {{ d.total_cash_refunds|floatformat:2 }}</td>
+                            <td class="text-end">GH₵ {{ d.total_cash_drops|floatformat:2 }}</td>
+                            <td><span class="badge bg-{% if d.status == 'open' %}success{% else %}secondary{% endif %}">{{ d.get_status_display }}</span></td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="9" class="text-center text-muted">No drawer records found.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if drawer_page_obj.has_other_pages %}
+            <nav class="mt-2">
+                <ul class="pagination pagination-sm mb-0">
+                    {% for p in drawer_page_obj.paginator.page_range %}
+                    <li class="page-item {% if p == drawer_page_obj.number %}active{% endif %}">
+                        <a class="page-link" href="?drawer_page={{ p }}&drawer_date_from={{ drawer_date_from }}&drawer_date_to={{ drawer_date_to }}&drawer_cashier={{ drawer_cashier }}&drawer_status={{ drawer_status_filter }}&tx_date_from={{ tx_date_from }}&tx_date_to={{ tx_date_to }}&tx_type={{ tx_type }}&tx_cashier={{ tx_cashier }}&tx_page={{ tx_page_obj.number }}">{{ p }}</a>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </nav>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- All Transactions (paginated and filterable) -->
+    <div class="card mb-4">
+        <div class="card-header bg-light">
+            <h5 class="mb-0"><i class="fas fa-list me-2"></i>Transaction Records</h5>
+        </div>
+        <div class="card-body">
+            <form method="get" class="row g-2 mb-3">
+                <div class="col-md-2">
+                    <label class="form-label small">From</label>
+                    <input type="date" name="tx_date_from" class="form-control form-control-sm" value="{{ tx_date_from }}">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small">To</label>
+                    <input type="date" name="tx_date_to" class="form-control form-control-sm" value="{{ tx_date_to }}">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small">Type</label>
+                    <select name="tx_type" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        {% for value, label in tx_type_choices %}
+                        <option value="{{ value }}" {% if tx_type == value %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small">Cashier</label>
+                    <select name="tx_cashier" class="form-select form-control-sm">
+                        <option value="">All</option>
+                        {% for u in drawer_cashiers %}
+                        <option value="{{ u.id }}" {% if tx_cashier_id == u.id %}selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small">Invoice #</label>
+                    <input type="text" name="tx_invoice" class="form-control form-control-sm" placeholder="Invoice..." value="{{ tx_invoice|default:'' }}">
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+                </div>
+                <input type="hidden" name="drawer_date_from" value="{{ drawer_date_from }}">
+                <input type="hidden" name="drawer_date_to" value="{{ drawer_date_to }}">
+                <input type="hidden" name="drawer_cashier" value="{{ drawer_cashier }}">
+                <input type="hidden" name="drawer_status" value="{{ drawer_status_filter }}">
+                <input type="hidden" name="drawer_page" value="{{ drawer_page_obj.number }}">
+            </form>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover">
+                    <thead>
+                        <tr>
+                            <th>Date & Time</th>
+                            <th>Drawer</th>
+                            <th>Cashier</th>
+                            <th>Type</th>
+                            <th>Description</th>
+                            <th class="text-end">Amount</th>
+                            <th>Reference</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for transaction in tx_page_obj %}
+                        <tr>
+                            <td>{{ transaction.created_at|date:"Y-m-d H:i:s" }}</td>
+                            <td><small>{{ transaction.drawer.drawer_id }}</small></td>
+                            <td>{{ transaction.created_by.get_full_name|default:transaction.created_by.username }}</td>
+                            <td>
+                                <span class="badge bg-{% if transaction.transaction_type == 'sale' %}success{% elif transaction.transaction_type == 'refund' %}danger{% elif transaction.transaction_type == 'drop' %}warning{% elif transaction.transaction_type == 'paid_out' %}info{% else %}secondary{% endif %}">
+                                    {{ transaction.get_transaction_type_display }}
+                                </span>
+                            </td>
+                            <td>{{ transaction.description|truncatewords:6 }}</td>
+                            <td class="text-end">
+                                <strong class="{% if transaction.transaction_type in 'sale,float' %}text-success{% else %}text-danger{% endif %}">
+                                    {% if transaction.transaction_type in 'sale,float' %}+{% else %}-{% endif %}GH₵ {{ transaction.amount|floatformat:2 }}
+                                </strong>
+                            </td>
+                            <td>
+                                {% if transaction.sale %}{{ transaction.sale.invoice_number }}{% elif transaction.return_transaction %}{{ transaction.return_transaction.return_number }}{% else %}—{% endif %}
+                            </td>
+                            <td>
+                                <a href="{% url 'cash_monitoring_drawer_detail' transaction.drawer.id %}" class="btn btn-sm btn-outline-primary" title="View drawer details &amp; discrepancy">View drawer</a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="8" class="text-center text-muted">No transactions found.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if tx_page_obj.has_other_pages %}
+            <nav class="mt-2">
+                <ul class="pagination pagination-sm mb-0">
+                    {% for p in tx_page_obj.paginator.page_range %}
+                    <li class="page-item {% if p == tx_page_obj.number %}active{% endif %}">
+                        <a class="page-link" href="?tx_page={{ p }}&tx_date_from={{ tx_date_from }}&tx_date_to={{ tx_date_to }}&tx_type={{ tx_type }}&tx_cashier={{ tx_cashier }}&tx_invoice={{ tx_invoice|urlencode }}&drawer_page={{ drawer_page_obj.number }}&drawer_date_from={{ drawer_date_from }}&drawer_date_to={{ drawer_date_to }}&drawer_cashier={{ drawer_cashier }}&drawer_status={{ drawer_status_filter }}">{{ p }}</a>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </nav>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Recent Transactions (open drawers only) -->
+    <div class="card mb-4">
+        <div class="card-header bg-light">
+            <h5 class="mb-0">
+                <i class="fas fa-history me-2"></i>Recent Transactions (Open Drawers, Last 50)
+            </h5>
+        </div>
+        <div class="card-body">
+            {% if recent_transactions %}
+            <div class="table-responsive">
+                <table class="table table-sm table-hover">
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Drawer</th>
+                            <th>Cashier</th>
+                            <th>Type</th>
+                            <th>Description</th>
+                            <th class="text-end">Amount</th>
+                            <th>Reference</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for transaction in recent_transactions %}
+                        <tr>
+                            <td>{{ transaction.created_at|date:"H:i:s" }}</td>
+                            <td><small>{{ transaction.drawer.drawer_id }}</small></td>
+                            <td>{{ transaction.created_by.username }}</td>
+                            <td>
+                                <span class="badge bg-{% if transaction.transaction_type == 'sale' %}success{% elif transaction.transaction_type == 'refund' %}danger{% elif transaction.transaction_type == 'drop' %}warning{% elif transaction.transaction_type == 'paid_out' %}info{% else %}secondary{% endif %}">
+                                    {{ transaction.get_transaction_type_display }}
+                                </span>
+                            </td>
+                            <td>{{ transaction.description|truncatewords:5 }}</td>
+                            <td class="text-end">
+                                <strong class="{% if transaction.transaction_type in 'sale,float' %}text-success{% else %}text-danger{% endif %}">
+                                    {% if transaction.transaction_type in 'sale,float' %}+{% else %}-{% endif %}GH₵ {{ transaction.amount|floatformat:2 }}
+                                </strong>
+                            </td>
+                            <td>
+                                {% if transaction.sale %}
+                                    <small>{{ transaction.sale.invoice_number }}</small>
+                                {% elif transaction.return_transaction %}
+                                    <small>{{ transaction.return_transaction.return_number }}</small>
+                                {% else %}
+                                    <small>-</small>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="alert alert-info text-center">
+                <i class="fas fa-info-circle me-2"></i>No recent transactions.
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Transaction Statistics -->
+    {% if transaction_stats %}
+    <div class="card">
+        <div class="card-header bg-light">
+            <h5 class="mb-0">
+                <i class="fas fa-chart-pie me-2"></i>Today's Transaction Statistics
+            </h5>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-sm">
+                    <thead>
+                        <tr>
+                            <th>Transaction Type</th>
+                            <th class="text-end">Count</th>
+                            <th class="text-end">Total Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for stat in transaction_stats %}
+                        <tr>
+                            <td>{{ stat.transaction_type|title }}</td>
+                            <td class="text-end">{{ stat.count }}</td>
+                            <td class="text-end">
+                                <strong>GH₵ {{ stat.total_amount|floatformat:2 }}</strong>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Locked Drawers -->
+    {% if locked_drawers %}
+    <div class="card mt-4">
+        <div class="card-header bg-warning">
+            <h5 class="mb-0">
+                <i class="fas fa-lock me-2"></i>Locked Drawers ({{ locked_drawers|length }})
+            </h5>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-sm">
+                    <thead>
+                        <tr>
+                            <th>Drawer ID</th>
+                            <th>Cashier</th>
+                            <th>Locked By</th>
+                            <th>Locked At</th>
+                            <th class="text-end">Balance</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for drawer in locked_drawers %}
+                        <tr>
+                            <td>{{ drawer.drawer_id }}</td>
+                            <td>{{ drawer.user.username }}</td>
+                            <td>{{ drawer.locked_by.username|default:"System" }}</td>
+                            <td>{{ drawer.locked_at|date:"M d, H:i" }}</td>
+                            <td class="text-end">GH₵ {{ drawer.current_balance|floatformat:2 }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Auto-refresh script -->
+<script>
+// Auto-refresh every 30 seconds
+setInterval(function() {
+    location.reload();
+}, 30000);
+</script>
+{% endblock %}

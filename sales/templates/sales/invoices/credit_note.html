@@ -1,0 +1,147 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Credit Note {{ credit_note.credit_note_number }}</title>
+    <style>
+        @media print {
+            body { margin: 0; }
+            .no-print { display: none; }
+            @page { margin: 15mm; size: A4; }
+        }
+        body {
+            font-family: Arial, sans-serif;
+            font-size: 12px;
+            max-width: 210mm;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .header {
+            text-align: center;
+            border-bottom: 3px solid #000;
+            padding-bottom: 20px;
+            margin-bottom: 30px;
+        }
+        .credit-note-badge {
+            background: #ffc107;
+            color: #000;
+            padding: 10px 20px;
+            display: inline-block;
+            font-size: 18px;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+        .info-section {
+            margin: 20px 0;
+        }
+        .items-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+        .items-table th {
+            background: #333;
+            color: white;
+            padding: 12px;
+            text-align: left;
+        }
+        .items-table td {
+            padding: 10px 12px;
+            border-bottom: 1px solid #ddd;
+        }
+        .text-right {
+            text-align: right;
+        }
+        .totals {
+            width: 300px;
+            margin-left: auto;
+            margin-top: 20px;
+        }
+        .totals .row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #ddd;
+        }
+        .total-row {
+            font-weight: bold;
+            font-size: 16px;
+            background: #f0f0f0;
+            padding: 10px;
+        }
+        .footer {
+            margin-top: 40px;
+            text-align: center;
+            font-size: 10px;
+            color: #666;
+        }
+        .no-print {
+            text-align: center;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="no-print">
+        <button onclick="window.print()">🖨️ Print Credit Note</button>
+        <a href="{% url 'dashboard' %}"><button>← Back</button></a>
+    </div>
+
+    <div class="header">
+        {% if credit_note.store_name %}
+        <h1>{{ credit_note.store_name }}</h1>
+        {% endif %}
+        <div class="credit-note-badge">CREDIT NOTE</div>
+        <p>{{ credit_note.store_address }}</p>
+    </div>
+
+    <div class="info-section">
+        <p><strong>Credit Note #:</strong> {{ credit_note.credit_note_number }}</p>
+        <p><strong>Date:</strong> {{ credit_note.issued_at|date:"d F Y" }}</p>
+        <p><strong>Customer:</strong> {{ credit_note.customer.name }}</p>
+        <p><strong>Original Return:</strong> {{ credit_note.return_transaction.return_number }}</p>
+        <p><strong>Reason:</strong> {{ credit_note.reason }}</p>
+    </div>
+
+    <table class="items-table">
+        <thead>
+            <tr>
+                <th>Item</th>
+                <th class="text-right">Quantity</th>
+                <th class="text-right">Refund Amount</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in return_items %}
+            <tr>
+                <td>{{ item.sale_item.product.name }}</td>
+                <td class="text-right">{{ item.quantity }}</td>
+                <td class="text-right">GH₵ {{ item.refund_amount|floatformat:2 }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <div class="totals">
+        <div class="row">
+            <span>Refund Amount:</span>
+            <span>GH₵ {{ credit_note.refund_amount|floatformat:2 }}</span>
+        </div>
+        <div class="row">
+            <span>Tax Refund:</span>
+            <span>GH₵ {{ credit_note.tax_refund|floatformat:2 }}</span>
+        </div>
+        <div class="row total-row">
+            <span>TOTAL CREDIT:</span>
+            <span>GH₵ {{ credit_note.total_refund|floatformat:2 }}</span>
+        </div>
+    </div>
+
+    <div class="footer">
+        <p>This credit note can be used for future purchases</p>
+        <p>Issued by: {{ credit_note.issued_by.get_full_name|default:credit_note.issued_by.username }}</p>
+    </div>
+</body>
+</html>

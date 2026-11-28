@@ -1,0 +1,238 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Process Payment - {{ customer.name }}{% endblock %}
+
+{% block role_name %}sales{% endblock %}
+{% block role_display %}Salesperson{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #0277bd;
+    --role-accent: #ff7043;
+    --role-primary-rgb: 2, 119, 189;
+}
+.balance-box {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 20px;
+    border-radius: 10px;
+    margin-bottom: 20px;
+}
+.balance-box h3 {
+    color: white;
+    margin: 0;
+}
+.balance-amount {
+    font-size: 32px;
+    font-weight: bold;
+    margin: 10px 0;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Salesperson{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_sales.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-money-bill-wave me-2"></i>Process Payment</h2>
+        <a href="{% url 'customers' %}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Back to Customers
+        </a>
+    </div>
+
+    <div class="row">
+        <div class="col-md-4">
+            <div class="balance-box">
+                <h3>{{ customer.name }}</h3>
+                <div class="mb-2">
+                    <small>Outstanding Balance</small>
+                    <div class="balance-amount">GH₵ {{ customer.outstanding_balance|floatformat:2 }}</div>
+                </div>
+                <div>
+                    <small>Credit Limit: GH₵ {{ customer.credit_limit|floatformat:2 }}</small>
+                </div>
+            </div>
+
+            {% if pending_invoices %}
+            <div class="card mb-3">
+                <div class="card-header">
+                    <h6 class="mb-0">Pending Invoices</h6>
+                </div>
+                <div class="card-body">
+                    {% for invoice in pending_invoices %}
+                    <div class="d-flex justify-content-between mb-2 pb-2 border-bottom">
+                        <div>
+                            <strong>{{ invoice.invoice_number }}</strong><br>
+                            <small class="text-muted">{{ invoice.issued_at|date:"M d, Y" }}</small><br>
+                            <small>Due: {{ invoice.due_date|date:"M d, Y" }}</small>
+                        </div>
+                        <div class="text-end">
+                            <strong>GH₵ {{ invoice.total_amount|floatformat:2 }}</strong>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0"><i class="fas fa-money-bill-wave me-2"></i>Record Payment</h5>
+                </div>
+                <div class="card-body">
+                    <form method="post">
+                        {% csrf_token %}
+                        
+                        <div class="mb-3">
+                            <label class="form-label">Amount Paid (GH₵) <span class="text-danger">*</span></label>
+                            <input type="number" 
+                                   class="form-control form-control-lg" 
+                                   name="amount_paid" 
+                                   step="0.01" 
+                                   min="0.01"
+                                   {% if customer.outstanding_balance > 0 %}
+                                   max="{{ customer.outstanding_balance }}"
+                                   value="{{ customer.outstanding_balance }}"
+                                   {% else %}
+                                   value="0"
+                                   disabled
+                                   {% endif %}
+                                   required
+                                   id="amountPaid"
+                                   oninput="calculateRemaining()">
+                            <small class="form-text text-muted">
+                                {% if customer.outstanding_balance > 0 %}
+                                Maximum: GH₵ {{ customer.outstanding_balance|floatformat:2 }}
+                                {% else %}
+                                <span class="text-success">Customer has no outstanding balance</span>
+                                {% endif %}
+                            </small>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Payment Method <span class="text-danger">*</span></label>
+                            <select class="form-select" name="payment_method" id="paymentMethod" required>
+                                <option value="cash" {% if form.payment_method.value == 'cash' %}selected{% endif %}>Cash</option>
+                                <option value="card" {% if form.payment_method.value == 'card' %}selected{% endif %}>Card</option>
+                                <option value="mobile" {% if form.payment_method.value == 'mobile' %}selected{% endif %}>Mobile Money</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Payment Reference</label>
+                            {{ form.payment_reference }}
+                            <small class="form-text text-muted">Check number, transaction ID, etc.</small>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Apply to Invoice (Optional)</label>
+                            {{ form.invoice }}
+                            <small class="form-text text-muted">Select specific invoice to pay, or leave blank for general payment</small>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Notes</label>
+                            {{ form.notes }}
+                        </div>
+
+                        <div class="alert alert-info">
+                            <div class="d-flex justify-content-between">
+                                <span><strong>Current Balance:</strong></span>
+                                <span><strong>GH₵ {{ customer.outstanding_balance|floatformat:2 }}</strong></span>
+                            </div>
+                            <div class="d-flex justify-content-between mt-2">
+                                <span><strong>Amount Paying:</strong></span>
+                                <span><strong id="amountPaying">GH₵ 0.00</strong></span>
+                            </div>
+                            <hr>
+                            <div class="d-flex justify-content-between">
+                                <span><strong>Remaining Balance:</strong></span>
+                                <span><strong id="remainingBalance" class="text-danger">GH₵ {{ customer.outstanding_balance|floatformat:2 }}</strong></span>
+                            </div>
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-success btn-lg">
+                                <i class="fas fa-check me-2"></i>Record Payment
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            {% if payment_history %}
+            <div class="card mt-4">
+                <div class="card-header">
+                    <h6 class="mb-0">Payment History</h6>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Amount</th>
+                                    <th>Method</th>
+                                    <th>Reference</th>
+                                    <th>Balance After</th>
+                                    <th>Receipt</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for payment in payment_history %}
+                                <tr>
+                                    <td>{{ payment.issued_at|date:"M d, Y" }}</td>
+                                    <td><strong>GH₵ {{ payment.amount_paid|floatformat:2 }}</strong></td>
+                                    <td>{{ payment.get_payment_method_display }}</td>
+                                    <td>{{ payment.payment_reference|default:"-" }}</td>
+                                    <td>GH₵ {{ payment.new_balance|floatformat:2 }}</td>
+                                    <td>
+                                        <a href="{% url 'view_payment_receipt' payment.id %}" class="btn btn-sm btn-outline-primary" target="_blank">
+                                            <i class="fas fa-receipt"></i>
+                                        </a>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+function calculateRemaining() {
+    const currentBalance = parseFloat('{{ customer.outstanding_balance }}') || 0;
+    const amountPaid = parseFloat(document.getElementById('amountPaid').value) || 0;
+    const remaining = Math.max(0, currentBalance - amountPaid);
+    
+    document.getElementById('amountPaying').textContent = 'GH₵ ' + amountPaid.toFixed(2);
+    document.getElementById('remainingBalance').textContent = 'GH₵ ' + remaining.toFixed(2);
+    
+    // Update the remaining balance color
+    const remainingEl = document.getElementById('remainingBalance');
+    if (remaining > 0) {
+        remainingEl.className = 'text-danger';
+    } else {
+        remainingEl.className = 'text-success';
+    }
+}
+
+// Initialize on page load
+document.addEventListener('DOMContentLoaded', function() {
+    calculateRemaining();
+});
+</script>
+{% endblock %}

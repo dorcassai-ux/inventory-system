@@ -1,0 +1,149 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Supplier purchase invoices{% endblock %}
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Back Office{% endblock %}
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #4a148c;
+    --role-accent: #a5f3fc;
+    --role-primary-rgb: 74, 20, 140;
+}
+</style>
+{% endblock %}
+{% block sidebar_title %}Store Back Office{% endblock %}
+{% block sidebar_menu %}{% include 'core/manager/includes/manager_sidebar.html' %}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2><i class="fas fa-file-invoice me-2"></i>Supplier tax invoices</h2>
+        <a href="{% url 'vat_dashboard' %}" class="btn btn-outline-secondary btn-sm">VAT dashboard</a>
+    </div>
+
+    <div class="accordion mb-4" id="graHelp">
+        <div class="accordion-item">
+            <h2 class="accordion-header">
+                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#graHelpBody" aria-expanded="false">
+                    How input VAT &amp; supplier invoices work (GRA-aligned)
+                </button>
+            </h2>
+            <div id="graHelpBody" class="accordion-collapse collapse" data-bs-parent="#graHelp">
+                <div class="accordion-body small">
+                    <ul class="mb-0">
+                        <li><strong>GRN / receipt</strong> records goods in stock. If <strong>cost includes VAT</strong> was used at receiving, the system splits the price into <strong>net inventory cost</strong> and stores <strong>input tax</strong> as <code>PurchaseTax</code> lines (and <code>input_vat_amount</code> on the movement). The Store Back Office does <strong>not</strong> re-type VAT amounts on this screen.</li>
+                        <li><strong>This page</strong> is where finance links each purchase movement to the supplier’s <strong>tax invoice</strong> (number and date). That creates an audit trail: which claimed input VAT is backed by which invoice.</li>
+                        <li>On <strong>VAT returns</strong>, if <strong>strict invoice mode</strong> is ticked, <strong>only</strong> purchase movements with a recorded supplier invoice number contribute inventory input VAT—matching a conservative, documentation-first approach consistent with proving claims to GRA.</li>
+                        <li><strong>VAT-like</strong> taxes roll into input VAT on returns; other categories (e.g. levies) are reported separately in dashboards. Your organisation remains responsible for holding physical or digital tax invoices per GRA rules.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <h4 class="h6 text-uppercase text-muted mb-2">Pending — missing invoice reference</h4>
+    <p class="text-muted small">Link each purchase movement to the supplier’s tax invoice. With strict invoice mode on VAT returns, input VAT counts only where this is recorded.</p>
+    <div class="table-responsive card mb-4">
+        <table class="table table-hover mb-0 align-middle">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Movement</th>
+                    <th>Product</th>
+                    <th class="text-end">Cost</th>
+                    <th class="text-end">Input VAT (est.)</th>
+                    <th>Received by</th>
+                    <th>Supplier invoice</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in pending %}
+                <tr>
+                    <td>{{ m.created_at|date:"Y-m-d" }}</td>
+                    <td><a href="{% url 'purchase_supplier_invoice_detail' m.pk %}"><code>{{ m.movement_id }}</code></a></td>
+                    <td>{{ m.product.name|truncatechars:40 }}</td>
+                    <td class="text-end">GH₵{{ m.total_cost|floatformat:2 }}</td>
+                    <td class="text-end">GH₵{{ m.recoverable_input_vat_display|floatformat:2 }}</td>
+                    <td>{{ m.created_by.get_username }}</td>
+                    <td>
+                        <form method="post" class="d-flex flex-wrap gap-2 align-items-center">
+                            {% csrf_token %}
+                            <input type="hidden" name="movement_id" value="{{ m.pk }}">
+                            <input type="text" name="invoice_number" class="form-control form-control-sm" style="width:9rem;" placeholder="Invoice #" required>
+                            <input type="date" name="invoice_date" class="form-control form-control-sm" style="width:auto;">
+                            <button type="submit" class="btn btn-sm btn-primary">Save</button>
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" class="text-center text-muted py-4">No purchase movements missing invoice reference.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <h4 class="h6 text-uppercase text-muted mb-2">Recorded — all linked invoices</h4>
+    <form method="get" class="row g-2 align-items-end mb-3">
+        <div class="col-auto">
+            <label class="form-label small mb-0">Recorded from</label>
+            <input type="date" name="recorded_from" class="form-control form-control-sm" value="{{ recorded_from }}">
+        </div>
+        <div class="col-auto">
+            <label class="form-label small mb-0">Recorded to</label>
+            <input type="date" name="recorded_to" class="form-control form-control-sm" value="{{ recorded_to }}">
+        </div>
+        <div class="col-auto">
+            <button type="submit" class="btn btn-sm btn-outline-primary">Filter</button>
+            <a href="{% url 'purchase_supplier_invoices' %}" class="btn btn-sm btn-outline-secondary">Clear</a>
+        </div>
+    </form>
+    <div class="table-responsive card">
+        <table class="table table-hover mb-0 align-middle">
+            <thead>
+                <tr>
+                    <th>Recorded</th>
+                    <th>Movement</th>
+                    <th>Product</th>
+                    <th>Invoice #</th>
+                    <th>Inv. date</th>
+                    <th class="text-end">Cost</th>
+                    <th class="text-end">Input VAT (VAT-like)</th>
+                    <th>By</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in recorded_page %}
+                <tr>
+                    <td>{{ m.supplier_invoice_recorded_at|date:"Y-m-d"|default:"—" }}</td>
+                    <td><a href="{% url 'purchase_supplier_invoice_detail' m.pk %}"><code>{{ m.movement_id }}</code></a></td>
+                    <td>{{ m.product.name|truncatechars:36 }}</td>
+                    <td>{{ m.supplier_invoice_number }}</td>
+                    <td>{{ m.supplier_invoice_date|default:"—" }}</td>
+                    <td class="text-end">GH₵{{ m.total_cost|floatformat:2 }}</td>
+                    <td class="text-end">GH₵{{ m.recoverable_input_vat_display|floatformat:2 }}</td>
+                    <td class="small">{% if m.supplier_invoice_recorded_by %}{{ m.supplier_invoice_recorded_by.get_username }}{% else %}—{% endif %}</td>
+                    <td><a href="{% url 'purchase_supplier_invoice_detail' m.pk %}" class="btn btn-sm btn-outline-secondary">View</a></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="9" class="text-center text-muted py-4">No recorded supplier invoices yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if recorded_page.paginator.num_pages > 1 %}
+    <nav class="mt-3" aria-label="Recorded invoices pages">
+        <ul class="pagination pagination-sm mb-0">
+            {% if recorded_page.has_previous %}
+            <li class="page-item"><a class="page-link" href="?page={{ recorded_page.previous_page_number }}{% if recorded_from %}&recorded_from={{ recorded_from }}{% endif %}{% if recorded_to %}&recorded_to={{ recorded_to }}{% endif %}">Previous</a></li>
+            {% endif %}
+            <li class="page-item disabled"><span class="page-link">Page {{ recorded_page.number }} of {{ recorded_page.paginator.num_pages }}</span></li>
+            {% if recorded_page.has_next %}
+            <li class="page-item"><a class="page-link" href="?page={{ recorded_page.next_page_number }}{% if recorded_from %}&recorded_from={{ recorded_from }}{% endif %}{% if recorded_to %}&recorded_to={{ recorded_to }}{% endif %}">Next</a></li>
+            {% endif %}
+        </ul>
+    </nav>
+    {% endif %}
+</div>
+{% endblock %}

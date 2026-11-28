@@ -1,0 +1,193 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Process Return - Inventory Management System{% endblock %}
+
+{% block role_name %}sales{% endblock %}
+{% block role_display %}Salesperson{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #0277bd;
+    --role-accent: #ff7043;
+    --role-primary-rgb: 2, 119, 189;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Salesperson{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_sales.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-undo me-2"></i>Process Return</h2>
+        <a href="{% url 'returns' %}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Back to Returns
+        </a>
+    </div>
+
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card mb-4">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0">Return Details</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <p><strong>Return #:</strong> {{ return_trans.return_number }}</p>
+                            <p><strong>Original Invoice:</strong> {{ return_trans.sale.invoice_number }}</p>
+                            <p><strong>Date:</strong> {{ return_trans.sale.sale_date|date:"M d, Y H:i" }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <p><strong>Customer:</strong> 
+                                {% if return_trans.customer %}{{ return_trans.customer.name }}{% else %}Walk-in{% endif %}
+                            </p>
+                            <p><strong>Primary Reason:</strong> {{ return_trans.primary_reason }}</p>
+                            <p><strong>Status:</strong> 
+                                <span class="badge bg-{% if return_trans.status == 'approved' %}success{% elif return_trans.status == 'pending' %}warning{% else %}danger{% endif %}">
+                                    {{ return_trans.get_status_display }}
+                                </span>
+                            </p>
+                        </div>
+                    </div>
+
+                    <hr>
+
+                    <h6>Items Being Returned</h6>
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Product</th>
+                                    <th class="text-center">Quantity</th>
+                                    <th>Reason</th>
+                                    <th>Condition</th>
+                                    <th class="text-end">Refund</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in return_trans.items.all %}
+                                <tr>
+                                    <td>{{ item.product.name }}</td>
+                                    <td class="text-center">{{ item.quantity }} {{ item.product.unit }}</td>
+                                    <td>{{ item.reason }}</td>
+                                    <td>{{ item.get_condition_display }}</td>
+                                    <td class="text-end">GH₵ {{ item.refund_amount|floatformat:2 }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="mt-3">
+                        <table class="table table-sm">
+                            <tr>
+                                <td><strong>Subtotal:</strong></td>
+                                <td class="text-end">GH₵ {{ return_trans.subtotal|floatformat:2 }}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Tax Refund (NHIL/GETFUND/VAT):</strong></td>
+                                <td class="text-end">GH₵ {{ return_trans.tax_refund|floatformat:2 }}</td>
+                            </tr>
+                            <tr class="table-warning">
+                                <td><strong>Total Refund:</strong></td>
+                                <td class="text-end"><strong>GH₵ {{ return_trans.refund_amount|floatformat:2 }}</strong></td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <form method="post">
+                {% csrf_token %}
+                <div class="card">
+                    <div class="card-header bg-success text-white">
+                        <h5 class="mb-0">Complete Return</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <label class="form-label"><strong>Refund Method</strong> <span class="text-danger">*</span></label>
+                            <select class="form-select" name="refund_method" required>
+                                <option value="cash" {% if return_trans.refund_method == 'cash' %}selected{% endif %}>Cash Refund</option>
+                                <option value="store_credit" {% if return_trans.refund_method == 'store_credit' %}selected{% endif %}>Store Credit</option>
+                                <option value="original_payment" {% if return_trans.refund_method == 'original_payment' %}selected{% endif %}>Original Payment Method</option>
+                                <option value="exchange" {% if return_trans.refund_method == 'exchange' %}selected{% endif %}>Exchange</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Restocking Fee (GH₵)</label>
+                            <input type="number" 
+                                   class="form-control" 
+                                   name="restocking_fee" 
+                                   value="{{ return_trans.restocking_fee|floatformat:2 }}"
+                                   step="0.01" 
+                                   min="0">
+                            <small class="form-text text-muted">Optional restocking fee to deduct from refund</small>
+                        </div>
+
+                        <div class="alert alert-warning">
+                            <strong>Final Refund Amount:</strong> 
+                            <span class="fs-4" id="finalRefund">GH₵ {{ return_trans.refund_amount|floatformat:2 }}</span>
+                        </div>
+
+                        <div class="alert alert-info">
+                            <i class="fas fa-info-circle me-2"></i>
+                            <strong>Note:</strong> Processing this return will:
+                            <ul class="mb-0 mt-2">
+                                <li>Restore inventory stock levels</li>
+                                <li>Update financial records</li>
+                                <li>Generate return receipt</li>
+                                {% if return_trans.refund_method == 'store_credit' %}
+                                <li>Update customer account balance</li>
+                                {% endif %}
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="card-footer">
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-success btn-lg">
+                                <i class="fas fa-check me-2"></i>Process Return & Update Inventory
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Store refund amount in data attribute -->
+<div id="return-data" data-refund-amount="{{ return_trans.refund_amount|floatformat:2 }}" style="display: none;"></div>
+
+<script>
+(function() {
+    const returnData = document.getElementById('return-data');
+    const restockingFeeInput = document.querySelector('input[name="restocking_fee"]');
+    const finalRefundElement = document.getElementById('finalRefund');
+    
+    if (!returnData || !restockingFeeInput || !finalRefundElement) return;
+    
+    const totalRefund = parseFloat(returnData.getAttribute('data-refund-amount')) || 0;
+    
+    function updateRefund() {
+        const restockingFee = parseFloat(restockingFeeInput.value) || 0;
+        const finalRefund = Math.max(0, totalRefund - restockingFee);
+        finalRefundElement.textContent = 'GH₵ ' + finalRefund.toFixed(2);
+    }
+    
+    // Add event listener to restocking fee input
+    restockingFeeInput.addEventListener('input', updateRefund);
+    restockingFeeInput.addEventListener('change', updateRefund);
+    
+    // Calculate initial refund
+    updateRefund();
+})();
+</script>
+{% endblock %}

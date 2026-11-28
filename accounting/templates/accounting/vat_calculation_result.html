@@ -1,0 +1,131 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}VAT Calculation Result - Store Back Office - Inventory Management System{% endblock %}
+
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Back Office{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #4a148c;
+    --role-accent: #a5f3fc;
+    --role-primary-rgb: 74, 20, 140;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Store Back Office{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-calculator me-2"></i>VAT Calculation Result</h2>
+        <a href="{% url 'vat_returns' %}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Back to VAT Returns
+        </a>
+    </div>
+
+    <p class="text-muted small">Output VAT and the detail table use <strong>standard-rated</strong> supplies only. Exempt and zero-rated invoices are excluded from these totals (see VAT dashboard for full breakdown).</p>
+
+    <div class="row g-4">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">Period</h5>
+                </div>
+                <div class="card-body">
+                    <p class="mb-0"><strong>From:</strong> {{ period_start|date:"F d, Y" }}</p>
+                    <p class="mb-0"><strong>To:</strong> {{ period_end|date:"F d, Y" }}</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0">VAT Summary</h5>
+                </div>
+                <div class="card-body">
+                    <p class="small text-muted mb-2">VAT-only figures use taxes classified as <strong>VAT-like</strong> on sales and purchases. Other levies are shown separately.</p>
+                    <div class="row">
+                        <div class="col-7"><strong>Output VAT (VAT-like sales taxes):</strong></div>
+                        <div class="col-5 text-end">GH₵{{ sales_vat|floatformat:2 }}</div>
+                    </div>
+                    <div class="row">
+                        <div class="col-7"><strong>Other output taxes (non–VAT-like):</strong></div>
+                        <div class="col-5 text-end">GH₵{{ other_output_taxes|floatformat:2 }}</div>
+                    </div>
+                    <hr class="my-2">
+                    <div class="row">
+                        <div class="col-7"><strong>Input VAT (VAT-like purchase taxes):</strong></div>
+                        <div class="col-5 text-end">GH₵{{ purchase_vat|floatformat:2 }}</div>
+                    </div>
+                    {% if legacy_input_vat %}
+                    <p class="small text-muted mb-0">Includes GH₵{{ legacy_input_vat|floatformat:2 }} from purchase movements recorded before per-tax purchase lines existed.</p>
+                    {% endif %}
+                    <div class="row">
+                        <div class="col-7"><strong>Other input taxes (non–VAT-like):</strong></div>
+                        <div class="col-5 text-end">GH₵{{ other_input_taxes|floatformat:2 }}</div>
+                    </div>
+                    <hr>
+                    <div class="row">
+                        <div class="col-7"><strong>Net VAT (output − input VAT-like):</strong></div>
+                        <div class="col-5 text-end">
+                            <h5 class="mb-0 {% if net_vat >= 0 %}text-success{% else %}text-danger{% endif %}">
+                                GH₵{{ net_vat|floatformat:2 }}
+                            </h5>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mt-4">
+        <div class="card-header">
+            <h5 class="mb-0">Output VAT detail (VAT-like lines only)</h5>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Invoice</th>
+                            <th>Date</th>
+                            <th>Tax</th>
+                            <th class="text-end">Rate (decimal)</th>
+                            <th class="text-end">VAT amount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for st in vat_sale_lines %}
+                        <tr>
+                            <td>{{ st.sale.invoice_number }}</td>
+                            <td>{{ st.sale.sale_date|date:"M d, Y" }}</td>
+                            <td>{{ st.tax_name }}</td>
+                            <td class="text-end">{{ st.tax_rate }}</td>
+                            <td class="text-end">GH₵{{ st.tax_amount|floatformat:2 }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="5" class="text-center text-muted">No VAT-like sale tax lines in this period.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="mt-4">
+        <a href="{% url 'vat_returns' %}" class="btn btn-primary">
+            <i class="fas fa-save me-2"></i>Save VAT Return
+        </a>
+    </div>
+</div>
+{% endblock %}

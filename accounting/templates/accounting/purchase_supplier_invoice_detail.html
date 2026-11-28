@@ -1,0 +1,134 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Supplier invoice — {{ m.movement_id }}{% endblock %}
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Back Office{% endblock %}
+{% block sidebar_menu %}{% include 'core/manager/includes/manager_sidebar.html' %}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <h2 class="mb-0"><i class="fas fa-file-invoice me-2"></i>{{ m.movement_id }}</h2>
+        <a href="{% url 'purchase_supplier_invoices' %}" class="btn btn-outline-secondary btn-sm">Back to list</a>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header">Movement &amp; goods receipt</div>
+                <div class="card-body">
+                    <dl class="row mb-0 small">
+                        <dt class="col-sm-4">Product</dt><dd class="col-sm-8">{{ m.product.name }}</dd>
+                        <dt class="col-sm-4">Received</dt><dd class="col-sm-8">{{ m.created_at|date:"Y-m-d H:i" }}</dd>
+                        <dt class="col-sm-4">Quantity</dt><dd class="col-sm-8">{{ m.quantity }} ({{ m.get_unit_type_display }})</dd>
+                        <dt class="col-sm-4">Cost (total)</dt><dd class="col-sm-8">GH₵{{ m.total_cost|floatformat:2 }}</dd>
+                        <dt class="col-sm-4">Cost / unit</dt><dd class="col-sm-8">GH₵{{ m.cost_per_unit|floatformat:2 }}</dd>
+                        <dt class="col-sm-4">Reference</dt>
+                        <dd class="col-sm-8">{% if m.reference_type or m.reference_id %}{{ m.reference_type }} {{ m.reference_id }}{% else %}—{% endif %}</dd>
+                        <dt class="col-sm-4">Received by</dt><dd class="col-sm-8">{{ m.created_by.get_username }}</dd>
+                    </dl>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header">Supplier tax invoice (finance)</div>
+                <div class="card-body">
+                    <dl class="row mb-0 small">
+                        <dt class="col-sm-4">Invoice #</dt>
+                        <dd class="col-sm-8">{% if m.supplier_invoice_number %}<strong>{{ m.supplier_invoice_number }}</strong>{% else %}<span class="text-muted">Not linked</span>{% endif %}</dd>
+                        <dt class="col-sm-4">Invoice date</dt><dd class="col-sm-8">{{ m.supplier_invoice_date|default:"—" }}</dd>
+                        <dt class="col-sm-4">Recorded in system</dt>
+                        <dd class="col-sm-8">{% if m.supplier_invoice_recorded_at %}{{ m.supplier_invoice_recorded_at|date:"Y-m-d H:i" }}{% else %}—{% endif %}</dd>
+                        <dt class="col-sm-4">Recorded by</dt>
+                        <dd class="col-sm-8">{% if m.supplier_invoice_recorded_by %}{{ m.supplier_invoice_recorded_by.get_username }}{% else %}—{% endif %}</dd>
+                    </dl>
+                    <p class="text-muted small mb-0 mt-2">The invoice number and date are stored on this stock movement so you can prove a valid tax invoice supports the input VAT claimed on GRA VAT returns (especially when <em>strict invoice mode</em> is enabled).</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mt-3">
+        <div class="card-header">Input tax recorded at receipt</div>
+        <div class="card-body">
+            <p class="small text-muted">When goods were received with <strong>cost includes VAT</strong>, the system split the amount into inventory net cost and tax lines below. <strong>VAT-like</strong> lines feed input VAT on returns; other levies are tracked separately.</p>
+            {% if purchase_taxes %}
+            <div class="table-responsive">
+                <table class="table table-sm table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>Tax name</th>
+                            <th>Business</th>
+                            <th>Category</th>
+                            <th class="text-end">Rate</th>
+                            <th class="text-end">Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for pt in purchase_taxes %}
+                        <tr>
+                            <td>{{ pt.tax_name }}</td>
+                            <td>{{ pt.business.name }}</td>
+                            <td><span class="badge bg-{% if pt.tax_category == 'VAT_LIKE' %}primary{% else %}secondary{% endif %}">{{ pt.get_tax_category_display }}</span></td>
+                            <td class="text-end">{{ pt.tax_rate|floatformat:4 }}</td>
+                            <td class="text-end">GH₵{{ pt.tax_amount|floatformat:2 }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr class="fw-semibold">
+                            <td colspan="4" class="text-end">VAT-like (claimable input VAT)</td>
+                            <td class="text-end">GH₵{{ vat_like_total|floatformat:2 }}</td>
+                        </tr>
+                        {% if other_input_total %}
+                        <tr>
+                            <td colspan="4" class="text-end text-muted">Other input taxes / levies</td>
+                            <td class="text-end text-muted">GH₵{{ other_input_total|floatformat:2 }}</td>
+                        </tr>
+                        {% endif %}
+                    </tfoot>
+                </table>
+            </div>
+            {% else %}
+            <p class="mb-1">No per-line purchase tax snapshot on this movement.</p>
+            {% if m.input_vat_amount %}
+            <p class="mb-2 small"><strong>Legacy input VAT on movement:</strong> GH₵{{ m.input_vat_amount|floatformat:2 }} (used if no tax lines exist).</p>
+            {% endif %}
+            {% if exclusive_preview and exclusive_preview.lines %}
+            <div class="alert alert-light border mt-2">
+                <p class="small fw-semibold mb-2">Net cost was tax-exclusive at receipt — preview of input tax from Tax Management (same net base for each tax):</p>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-2">
+                        <thead><tr><th>Tax</th><th class="text-end">Amount</th></tr></thead>
+                        <tbody>
+                            {% for ln in exclusive_preview.lines %}
+                            <tr>
+                                <td>{{ ln.name }} <span class="badge bg-{% if ln.category == 'VAT_LIKE' %}primary{% else %}secondary{% endif %}">{{ ln.category }}</span></td>
+                                <td class="text-end">GH₵{{ ln.amount|floatformat:2 }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                        <tfoot>
+                            <tr class="fw-semibold"><td>Gross payable (net + all taxes)</td><td class="text-end">GH₵{{ exclusive_preview.total_amount|floatformat:2 }}</td></tr>
+                        </tfoot>
+                    </table>
+                </div>
+                {% if can_apply_exclusive_input_tax %}
+                <form method="post" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="apply_exclusive_input_tax">
+                    <button type="submit" class="btn btn-primary btn-sm" onclick="return confirm('Save these PurchaseTax lines and input VAT on this movement?');">Apply input tax on net cost</button>
+                </form>
+                {% else %}
+                <p class="small text-muted mb-0">{% if not m.supplier_invoice_number %}Record the supplier invoice number on the Supplier invoices list first, then return here to save these lines.{% else %}Cannot apply (check business VAT registration and Tax Management).{% endif %}</p>
+                {% endif %}
+            </div>
+            {% elif not m.input_vat_amount %}
+            <p class="mb-0 small text-muted">If goods were received net of tax, use the preview above once Tax Management is configured; otherwise see <a href="{% url 'gra_tax_compliance' %}">GRA tax guide</a>.</p>
+            {% endif %}
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

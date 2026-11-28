@@ -1,0 +1,125 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Supplier Payments{% endblock %}
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Back Office{% endblock %}
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #4a148c;
+    --role-accent: #a5f3fc;
+    --role-primary-rgb: 74, 20, 140;
+}
+</style>
+{% endblock %}
+{% block sidebar_title %}Store Back Office{% endblock %}
+{% block sidebar_menu %}{% include 'core/manager/includes/manager_sidebar.html' %}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-money-check-alt me-2"></i>Supplier Payments</h2>
+        <a href="{% url 'payables_aging' %}" class="btn btn-outline-secondary">Back to payables aging</a>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <div class="card">
+                <div class="card-header">Record payment</div>
+                <div class="card-body">
+                    <p class="text-muted small mb-3">Simple flow: select supplier, enter payment, save. System auto-allocates to oldest unpaid supplier invoices.</p>
+                    <form method="post">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="save_supplier_payment">
+                        {% for field in form %}
+                        <div class="mb-3">
+                            <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                            {{ field }}
+                            {% if field.errors %}<div class="text-danger small">{{ field.errors }}</div>{% endif %}
+                        </div>
+                        {% endfor %}
+                        <button type="submit" class="btn btn-primary">Save payment</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <div class="card mb-4">
+                <div class="card-header">Open payables for selected supplier</div>
+                <div class="card-body">
+                    {% if supplier %}
+                    <p class="mb-2"><strong>{{ supplier.name }}</strong></p>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Invoice #</th>
+                                    <th>Due date</th>
+                                    <th class="text-end">Amount</th>
+                                    <th class="text-end">Input VAT</th>
+                                    <th class="text-end">Other taxes</th>
+                                    <th class="text-end">Paid</th>
+                                    <th class="text-end">Balance</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for p in open_payables %}
+                                <tr>
+                                    <td>{{ p.invoice_number }}</td>
+                                    <td>{{ p.due_date|date:"Y-m-d" }}</td>
+                                    <td class="text-end">GH₵{{ p.amount|floatformat:2 }}</td>
+                                    <td class="text-end">GH₵{{ p.input_vat_display|default:0|floatformat:2 }}</td>
+                                    <td class="text-end">GH₵{{ p.other_tax_display|default:0|floatformat:2 }}</td>
+                                    <td class="text-end">GH₵{{ p.paid_amount|floatformat:2 }}</td>
+                                    <td class="text-end"><strong>GH₵{{ p.balance|floatformat:2 }}</strong></td>
+                                </tr>
+                                {% empty %}
+                                <tr><td colspan="7" class="text-muted text-center">No open payables for this supplier.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <p class="text-muted mb-0">Choose a supplier in the form to preview open payables.</p>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">Recent supplier payments</div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Supplier</th>
+                                    <th>Method</th>
+                                    <th>Reference</th>
+                                    <th class="text-end">Amount</th>
+                                    <th>Recorded by</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for sp in recent_payments %}
+                                <tr>
+                                    <td>{{ sp.payment_date|date:"Y-m-d" }}</td>
+                                    <td>{{ sp.supplier.name }}</td>
+                                    <td>{{ sp.get_payment_method_display }}</td>
+                                    <td>{{ sp.reference|default:"—" }}</td>
+                                    <td class="text-end">GH₵{{ sp.amount|floatformat:2 }}</td>
+                                    <td>{{ sp.recorded_by.get_username }}</td>
+                                </tr>
+                                {% empty %}
+                                <tr><td colspan="6" class="text-muted text-center">No supplier payments recorded yet.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

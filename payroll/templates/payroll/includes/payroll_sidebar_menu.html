@@ -1,0 +1,9 @@
+{% comment %}Payroll sidebar: Manager sees only Summary; Accountant sees Employees (read-only), Pay Salary, Payments, Summary. Admin uses Admin module for Employees.{% endcomment %}
+{% if profile.is_accountant %}
+<li><a href="{% url 'payroll:employee_list' %}" class="{% if request.resolver_match.url_name == 'employee_list' %}active{% endif %}"><i class="fas fa-users"></i><span>Employees</span></a></li>
+{% endif %}
+{% if profile.is_accountant or profile.is_admin %}
+<li><a href="{% url 'payroll:payment_create' %}" class="{% if request.resolver_match.url_name == 'payment_create' or request.resolver_match.url_name == 'payment_create_for_employee' %}active{% endif %}"><i class="fas fa-money-check-alt"></i><span>Pay Salary</span></a></li>
+<li><a href="{% url 'payroll:payment_list' %}" class="{% if request.resolver_match.url_name == 'payment_list' or request.resolver_match.url_name == 'payment_detail' or request.resolver_match.url_name == 'payment_approve_pay' %}active{% endif %}"><i class="fas fa-history"></i><span>Payment History</span></a></li>
+{% endif %}
+<li><a href="{% url 'payroll:payroll_summary' %}" class="{% if request.resolver_match.url_name == 'payroll_summary' %}active{% endif %}"><i class="fas fa-chart-bar"></i><span>Payroll Summary</span></a></li>

@@ -1,0 +1,97 @@
+{% extends 'base.html' %}
+{% block title %}End of day — Z report{% endblock %}
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Manager{% endblock %}
+{% block role_styles %}
+<style>:root { --role-primary: #1b5e20; --role-accent: #4dd0e1; --role-primary-rgb: 27, 94, 32; }</style>
+{% endblock %}
+{% block sidebar_title %}Store Manager{% endblock %}
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2 no-print">
+        <div>
+            <h2 class="mb-1"><i class="fas fa-file-invoice me-2"></i>End of day (Z report)</h2>
+            <p class="text-muted mb-0 small">Sales, returns, and cash drawer totals for the selected day.</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="?date={{ report_date|date:'Y-m-d' }}&export=csv" class="btn btn-outline-success"><i class="fas fa-file-csv me-1"></i>Export</a>
+            <button type="button" class="btn btn-outline-secondary" onclick="window.print();"><i class="fas fa-print me-1"></i>Print</button>
+        </div>
+    </div>
+
+    <div class="card mb-4 no-print">
+        <div class="card-body">
+            <form method="get" class="row g-2 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label small">Report date</label>
+                    <input type="date" name="date" class="form-control" value="{{ report_date|date:'Y-m-d' }}">
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary w-100">View</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted small">Sales</div><div class="h4 mb-0">{{ sales_count }}</div><div>GH₵ {{ sales_total|floatformat:2 }}</div></div></div></div>
+        <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted small">Returns</div><div class="h4 mb-0">{{ returns_count }}</div><div>GH₵ {{ returns_total|floatformat:2 }}</div></div></div></div>
+        <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted small">Cash drawer sales</div><div class="h4 mb-0">GH₵ {{ cash_sales_total|floatformat:2 }}</div><div class="small text-muted">{{ drawers_closed|length }} drawer(s) closed</div></div></div></div>
+        <div class="col-md-3"><div class="card {% if total_discrepancy %}border-warning{% endif %}"><div class="card-body"><div class="text-muted small">Net discrepancy</div><div class="h4 mb-0">GH₵ {{ total_discrepancy|floatformat:2 }}</div>{% if flagged_drawers %}<div class="small text-warning">{{ flagged_drawers|length }} flagged for review</div>{% endif %}</div></div></div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-lg-5">
+            <div class="card h-100">
+                <div class="card-header"><h5 class="mb-0">Sales by payment</h5></div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead class="table-light"><tr><th>Method</th><th class="text-end">Count</th><th class="text-end">Total</th></tr></thead>
+                        <tbody>
+                        {% for row in payment_rows %}
+                        <tr>
+                            <td>{{ row.label }}</td>
+                            <td class="text-end">{{ row.count }}</td>
+                            <td class="text-end">GH₵ {{ row.total|floatformat:2 }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="3" class="text-muted text-center py-3">No sales this day.</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-7">
+            <div class="card h-100">
+                <div class="card-header d-flex justify-content-between">
+                    <h5 class="mb-0">Cash drawers closed</h5>
+                    {% if drawers_open %}<span class="badge bg-warning text-dark">{{ drawers_open|length }} still open</span>{% endif %}
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead class="table-light"><tr><th>Cashier</th><th class="text-end">Counted</th><th class="text-end">Expected</th><th class="text-end">Diff</th></tr></thead>
+                        <tbody>
+                        {% for d in drawers_closed %}
+                        <tr class="{% if d.discrepancy_requires_approval %}table-warning{% endif %}">
+                            <td>{{ d.user.get_full_name|default:d.user.username }}</td>
+                            <td class="text-end">GH₵ {{ d.counted_balance|floatformat:2 }}</td>
+                            <td class="text-end">GH₵ {{ d.expected_balance|floatformat:2 }}</td>
+                            <td class="text-end">GH₵ {{ d.discrepancy|floatformat:2 }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="4" class="text-muted text-center py-3">No drawers closed on this date.</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<style>@media print { .no-print { display: none !important; } }</style>
+{% endblock %}

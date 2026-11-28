@@ -1,0 +1,97 @@
+{# Expects: pos_taxes (queryset or list of Tax), optional pos_taxes_load_error (bool) #}
+<div id="pos-sales-taxes" class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h5 class="mb-0"><i class="fas fa-cash-register me-2"></i>Taxes</h5>
+    </div>
+    <div class="card-body">
+        {% if pos_taxes_load_error %}
+        <div class="alert alert-warning mb-0">
+            The tax list could not be loaded (database may need migrations). Run <code>python manage.py migrate</code> and refresh.
+        </div>
+        {% else %}
+        <p class="text-muted small mb-3">Each tax belongs to one business. POS applies active taxes in their effective date range (VAT-registered businesses). Cashiers cannot edit these.</p>
+        <form method="get" class="row g-2 align-items-end mb-3">
+            <div class="col-md-4">
+                <label class="form-label small mb-1">Business</label>
+                <select name="business" class="form-select form-select-sm">
+                    <option value="">All businesses</option>
+                    {% for b in tax_businesses %}
+                    <option value="{{ b.pk }}" {% if selected_business_id == b.pk|stringformat:'s' %}selected{% endif %}>{{ b.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <div class="form-check mb-2">
+                    <input class="form-check-input" type="checkbox" id="showAllTaxes" name="show_all_taxes" value="1" {% if show_all_taxes %}checked{% endif %}>
+                    <label class="form-check-label small" for="showAllTaxes">Show inactive too</label>
+                </div>
+            </div>
+            <div class="col-md-5 d-flex gap-2">
+                <button type="submit" class="btn btn-sm btn-outline-primary">Apply filter</button>
+                <a href="{% url 'tax_management' %}#pos-sales-taxes" class="btn btn-sm btn-outline-secondary">Clear</a>
+            </div>
+        </form>
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th>Business</th>
+                        <th>Name</th>
+                        <th>Category</th>
+                        <th>Rate (decimal)</th>
+                        <th>Effective from</th>
+                        <th>Valid to</th>
+                        <th>Active</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for t in pos_taxes %}
+                    <tr>
+                        <td>{% if t.business %}{{ t.business.name }}{% else %}—{% endif %}</td>
+                        <td>{{ t.name }}</td>
+                        <td><span class="badge bg-secondary">{{ t.get_category_display }}</span></td>
+                        <td>{{ t.rate }}</td>
+                        <td>{% if t.effective_from %}{{ t.effective_from }}{% else %}—{% endif %}</td>
+                        <td>{% if t.valid_to %}{{ t.valid_to }}{% else %}—{% endif %}</td>
+                        <td>{% if t.active %}<span class="badge bg-success">Yes</span>{% else %}<span class="badge bg-secondary">No</span>{% endif %}</td>
+                        <td class="d-flex flex-wrap gap-2">
+                            <a href="{% url 'pos_tax_edit' t.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
+                            {% if t.active %}
+                            <form method="post" action="{% url 'pos_tax_delete' t.pk %}" class="d-inline">
+                                {% csrf_token %}
+                                <button
+                                    type="submit"
+                                    class="btn btn-sm btn-outline-danger"
+                                    onclick="return confirm('Delete this tax for future use? Existing transactions stay unchanged.');"
+                                >Delete</button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="8" class="text-muted">No taxes found for this filter. Add a tax or change filter options.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if pos_taxes_page and pos_taxes_page.paginator.num_pages > 1 %}
+        <nav class="mt-3" aria-label="Tax table pages">
+            <ul class="pagination pagination-sm mb-0">
+                {% if pos_taxes_page.has_previous %}
+                <li class="page-item">
+                    <a class="page-link" href="?tax_page={{ pos_taxes_page.previous_page_number }}{% if selected_business_id %}&business={{ selected_business_id }}{% endif %}{% if show_all_taxes %}&show_all_taxes=1{% endif %}#pos-sales-taxes">Previous</a>
+                </li>
+                {% endif %}
+                <li class="page-item disabled"><span class="page-link">Page {{ pos_taxes_page.number }} of {{ pos_taxes_page.paginator.num_pages }}</span></li>
+                {% if pos_taxes_page.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="?tax_page={{ pos_taxes_page.next_page_number }}{% if selected_business_id %}&business={{ selected_business_id }}{% endif %}{% if show_all_taxes %}&show_all_taxes=1{% endif %}#pos-sales-taxes">Next</a>
+                </li>
+                {% endif %}
+            </ul>
+        </nav>
+        {% endif %}
+        {% endif %}
+    </div>
+</div>

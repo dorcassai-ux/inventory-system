@@ -1,0 +1,194 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}VAT dashboard{% endblock %}
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Back Office{% endblock %}
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #4a148c;
+    --role-accent: #a5f3fc;
+    --role-primary-rgb: 74, 20, 140;
+}
+</style>
+{% endblock %}
+{% block sidebar_title %}Store Back Office{% endblock %}
+{% block sidebar_menu %}{% include 'core/manager/includes/manager_sidebar.html' %}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <h2 class="mb-0"><i class="fas fa-chart-bar me-2"></i>VAT dashboard</h2>
+        <div class="d-flex gap-2">
+            <a href="{% url 'gra_tax_compliance' %}" class="btn btn-outline-secondary btn-sm">GRA tax guide</a>
+            <a href="{% url 'vat_returns' %}" class="btn btn-outline-secondary btn-sm">VAT returns</a>
+            <a href="{% url 'vat_return_generate' %}" class="btn btn-primary btn-sm">Generate return</a>
+        </div>
+    </div>
+
+    <form method="get" class="card mb-4 border-secondary">
+        <div class="card-body row g-3 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label small text-muted">From</label>
+                <input type="date" name="date_from" class="form-control" value="{{ date_from }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small text-muted">To</label>
+                <input type="date" name="date_to" class="form-control" value="{{ date_to }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small text-muted">Business</label>
+                <select name="business" class="form-select">
+                    <option value="">All businesses</option>
+                    {% for b in businesses %}
+                    <option value="{{ b.pk }}" {% if business and business.pk == b.pk %}selected{% endif %}>{{ b.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <div class="form-check mb-2">
+                    <input class="form-check-input" type="checkbox" name="strict_invoice" value="1" id="strict" {% if strict_invoice %}checked{% endif %}>
+                    <label class="form-check-label small" for="strict">Input VAT only if supplier invoice recorded</label>
+                </div>
+                <button type="submit" class="btn btn-dark w-100">Apply</button>
+            </div>
+        </div>
+    </form>
+
+    {% with t=bundle.totals s=bundle.snapshot %}
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card h-100 border border-secondary shadow-sm">
+                <div class="card-body">
+                    <div class="text-muted small text-uppercase">Total sales</div>
+                    <div class="fs-4">GH₵{{ s.snapshot_total_sales_amount|floatformat:2 }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card h-100 border border-secondary shadow-sm">
+                <div class="card-body">
+                    <div class="text-muted small text-uppercase">Output VAT (VAT-like)</div>
+                    <div class="fs-4 text-primary">GH₵{{ t.output_vat|floatformat:2 }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card h-100 border border-secondary shadow-sm">
+                <div class="card-body">
+                    <div class="text-muted small text-uppercase">Input VAT (total)</div>
+                    <div class="fs-4 text-secondary">GH₵{{ t.total_input_vat|floatformat:2 }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card h-100 border border-dark shadow-sm">
+                <div class="card-body">
+                    <div class="text-muted small text-uppercase">Net VAT</div>
+                    <div class="fs-4 {% if t.net_vat >= 0 %}text-success{% else %}text-danger{% endif %}">GH₵{{ t.net_vat|floatformat:2 }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-lg-4">
+            <div class="card h-100 border-secondary">
+                <div class="card-header bg-light text-dark fw-semibold">Supply snapshot</div>
+                <ul class="list-group list-group-flush small">
+                    <li class="list-group-item d-flex justify-content-between">Standard-rated taxable (subtotal − discount) <span>GH₵{{ s.snapshot_taxable_supplies|floatformat:2 }}</span></li>
+                    <li class="list-group-item d-flex justify-content-between">Exempt / zero-rated sales <span>GH₵{{ s.snapshot_exempt_zero_rated_sales|floatformat:2 }}</span></li>
+                    <li class="list-group-item d-flex justify-content-between">Purchase cost (movements in scope) <span>GH₵{{ s.snapshot_total_purchase_cost|floatformat:2 }}</span></li>
+                    <li class="list-group-item d-flex justify-content-between">Other output levies <span>GH₵{{ t.other_output_taxes|floatformat:2 }}</span></li>
+                    <li class="list-group-item d-flex justify-content-between">Other input taxes <span>GH₵{{ t.other_input_taxes|floatformat:2 }}</span></li>
+                </ul>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card border-secondary mb-3">
+                <div class="card-header bg-light text-dark fw-semibold">Output / input / net VAT</div>
+                <div class="card-body"><canvas id="vatBarChart" height="150"></canvas></div>
+            </div>
+            <div class="card border-secondary">
+                <div class="card-header bg-light text-dark fw-semibold">Sales vs purchase cost</div>
+                <div class="card-body"><canvas id="spBarChart" height="130"></canvas></div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card h-100 border-secondary">
+                <div class="card-header bg-light text-dark fw-semibold">Composition</div>
+                <div class="card-body"><canvas id="vatPieChart" height="220"></canvas></div>
+            </div>
+        </div>
+    </div>
+    {% endwith %}
+
+    <div class="row g-3">
+        <div class="col-lg-6">
+            <div class="card border-secondary">
+                <div class="card-header bg-light fw-semibold">Sales by supply treatment</div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th>Treatment</th><th class="text-end">Invoices</th><th class="text-end">Total</th></tr></thead>
+                        <tbody>
+                            {% for row in bundle.sales_by_treatment %}
+                            <tr><td>{{ row.label }}</td><td class="text-end">{{ row.count }}</td><td class="text-end">GH₵{{ row.sales_total|floatformat:2 }}</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card border-secondary">
+                <div class="card-header bg-light fw-semibold">Output taxes (standard-rated), by name</div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0">
+                        <thead><tr><th>Tax</th><th>Category</th><th class="text-end">Amount</th></tr></thead>
+                        <tbody>
+                            {% for row in bundle.output_vat_by_tax %}
+                            <tr><td>{{ row.tax_name }}</td><td><code>{{ row.tax_category }}</code></td><td class="text-end">GH₵{{ row.total|floatformat:2 }}</td></tr>
+                            {% empty %}
+                            <tr><td colspan="3" class="text-muted text-center py-3">No lines</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+(function() {
+    var vat = {{ chart_vat_json|safe }};
+    var sp = {{ chart_sp_json|safe }};
+    var pie = {{ chart_pie_json|safe }};
+    if (document.getElementById('vatBarChart') && vat.labels && vat.labels.length) {
+        new Chart(document.getElementById('vatBarChart'), {
+            type: 'bar',
+            data: { labels: vat.labels, datasets: [{ data: vat.data, backgroundColor: ['#1a365d','#4a5568','#2f855a'] }] },
+            options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+        });
+    }
+    if (document.getElementById('spBarChart') && sp.labels) {
+        new Chart(document.getElementById('spBarChart'), {
+            type: 'bar',
+            data: { labels: sp.labels, datasets: [{ data: sp.data, backgroundColor: ['#2c5282','#744210'] }] },
+            options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+        });
+    }
+    if (document.getElementById('vatPieChart') && pie.labels) {
+        new Chart(document.getElementById('vatPieChart'), {
+            type: 'doughnut',
+            data: {
+                labels: pie.labels,
+                datasets: [{ data: pie.data, backgroundColor: ['#1a365d','#718096','#4a5568','#a0aec0'] }]
+            },
+            options: { plugins: { legend: { position: 'bottom' } } }
+        });
+    }
+})();
+</script>
+{% endblock %}

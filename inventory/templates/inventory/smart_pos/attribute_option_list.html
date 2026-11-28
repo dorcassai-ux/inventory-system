@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Options - {{ attribute.name }} - Admin{% endblock %}
+{% block role_name %}admin{% endblock %}
+{% block role_display %}Administrator{% endblock %}
+{% block sidebar_title %}System Admin{% endblock %}
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'mm_admin_category_list' %}">Categories</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'mm_admin_category_attributes' category.pk %}">{{ category.name }}</a></li>
+            <li class="breadcrumb-item active">{{ attribute.name }} – Options</li>
+        </ol>
+    </nav>
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-list me-2"></i>Options: {{ attribute.name }}</h2>
+        <div>
+            <a href="{% url 'mm_admin_attribute_option_add' category.pk attribute.pk %}" class="btn btn-primary"><i class="fas fa-plus me-2"></i>Add Option</a>
+            <a href="{% url 'mm_admin_category_attributes' category.pk %}" class="btn btn-outline-secondary">Back to Attributes</a>
+        </div>
+    </div>
+    <p class="text-muted">Dropdown values with optional code for SKU (e.g. Breast = BRS). Parent option enables dependency (child options filtered by parent).</p>
+    <div class="card">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Value</th>
+                            <th>Code</th>
+                            <th>Parent option</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for o in options %}
+                        <tr>
+                            <td>{{ o.value }}</td>
+                            <td><code>{{ o.short_code|default:"—" }}</code></td>
+                            <td>{{ o.parent_option.value|default:"—" }}</td>
+                            <td><a href="{% url 'mm_admin_attribute_option_edit' category.pk attribute.pk o.pk %}" class="btn btn-sm btn-outline-primary">Edit</a></td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="4" class="text-center text-muted">No options. Add values (e.g. Breast, Thigh) with codes (BRS, THI) for SKU generation.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

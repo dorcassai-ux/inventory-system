@@ -1,0 +1,151 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Suppliers - Stock Keeper - Inventory Management System{% endblock %}
+
+{% block role_name %}stock{% endblock %}
+{% block role_display %}Stock Keeper{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #e65100;
+    --role-accent: #c8e6c9;
+    --role-primary-rgb: 230, 81, 0;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Stock Keeper{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_stock.html' %}
+{% endblock %}
+
+{% block alerts_list %}
+<div class="alert-item alert-info">
+    <div class="d-flex justify-content-between align-items-start">
+        <div>
+            <strong>Supplier Information (Read-only)</strong>
+            <p class="mb-0 text-muted small">View-only access for receiving coordination. Manage suppliers in the Store Back Office.</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-truck me-2"></i>Suppliers</h2>
+        <span class="badge bg-secondary">Read-only</span>
+    </div>
+
+    <!-- Filters -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-3">
+                <div class="col-md-4">
+                    <label class="form-label">Search</label>
+                    <input type="text" name="search" class="form-control" placeholder="Name, contact, phone, email" value="{{ search }}">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Status</label>
+                    <select name="active" class="form-select">
+                        <option value="1" {% if active_only == '1' %}selected{% endif %}>Active only</option>
+                        <option value="0" {% if active_only == '0' %}selected{% endif %}>Inactive only</option>
+                        <option value="" {% if active_only == '' %}selected{% endif %}>All</option>
+                    </select>
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary me-2">
+                        <i class="fas fa-search me-1"></i>Filter
+                    </button>
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <a href="{% url 'supplier_list_stock' %}" class="btn btn-outline-secondary">Reset</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Suppliers Table (Read-only) -->
+    <div class="card">
+        <div class="card-header bg-light d-flex justify-content-between align-items-center">
+            <h5 class="mb-0"><i class="fas fa-list me-2"></i>Suppliers ({{ page_obj.paginator.count }} total)</h5>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Name</th>
+                            <th>Contact</th>
+                            <th>Phone</th>
+                            <th>Email</th>
+                            <th>Address</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for supplier in suppliers %}
+                        <tr>
+                            <td><strong>{{ supplier.name }}</strong></td>
+                            <td>{{ supplier.contact_person|default:"—" }}</td>
+                            <td>{{ supplier.phone|default:"—" }}</td>
+                            <td>{{ supplier.email|default:"—" }}</td>
+                            <td><small class="text-muted">{{ supplier.address|truncatewords:8|default:"—" }}</small></td>
+                            <td>
+                                {% if supplier.is_active %}
+                                <span class="badge bg-success">Active</span>
+                                {% else %}
+                                <span class="badge bg-secondary">Inactive</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <a href="{% url 'purchase_order_list' %}?supplier={{ supplier.id }}" class="btn btn-sm btn-outline-info" title="View Purchase Orders">
+                                    <i class="fas fa-shopping-cart"></i> POs
+                                </a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="7" class="text-center text-muted py-4">
+                                <i class="fas fa-truck fa-2x mb-2 d-block"></i>
+                                No suppliers found.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <!-- Pagination -->
+            {% if page_obj.has_other_pages %}
+            <nav aria-label="Suppliers pagination" class="p-3 border-top">
+                <ul class="pagination justify-content-center mb-0">
+                    {% if page_obj.has_previous %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page=1{% if search %}&search={{ search }}{% endif %}{% if active_only %}&active={{ active_only }}{% endif %}">First</a>
+                    </li>
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if search %}&search={{ search }}{% endif %}{% if active_only %}&active={{ active_only }}{% endif %}">Previous</a>
+                    </li>
+                    {% endif %}
+                    <li class="page-item active">
+                        <span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+                    </li>
+                    {% if page_obj.has_next %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if search %}&search={{ search }}{% endif %}{% if active_only %}&active={{ active_only }}{% endif %}">Next</a>
+                    </li>
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}{% if search %}&search={{ search }}{% endif %}{% if active_only %}&active={{ active_only }}{% endif %}">Last</a>
+                    </li>
+                    {% endif %}
+                </ul>
+            </nav>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

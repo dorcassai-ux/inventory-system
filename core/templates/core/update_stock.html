@@ -1,0 +1,76 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Update Stock - Inventory Management System{% endblock %}
+
+{% block role_name %}{{ profile.role }}{% endblock %}
+{% block role_display %}{{ profile.get_role_display }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-md-6 offset-md-3">
+            <div class="dashboard-card">
+                <div class="dashboard-card-header">
+                    <h5 class="dashboard-card-title mb-0">
+                        <i class="fas fa-edit me-2"></i>Update Stock: {{ product.name }}
+                    </h5>
+                    <a href="{% url 'product_list' %}" class="btn btn-sm btn-secondary">
+                        <i class="fas fa-arrow-left me-1"></i>Back
+                    </a>
+                </div>
+                
+                <div class="alert alert-info mb-3">
+                    <strong>Current Stock (pieces):</strong> {{ product.retail_stock|floatformat:2 }} {{ product.get_retail_unit_display }}<br>
+                    <strong>Current Stock (boxes):</strong> {{ product.bulk_stock|floatformat:2 }} {{ product.get_bulk_unit_display }}<br>
+                    <strong>Minimum (pieces):</strong> {{ product.min_stock_level|floatformat:0|default:"—" }} · <strong>Min boxes (warehouse):</strong> {{ product.min_warehouse_boxes|floatformat:0|default:"—" }}
+                </div>
+                
+                <form method="post" class="mt-4">
+                    {% csrf_token %}
+                    
+                    {% if form.non_field_errors %}
+                    <div class="alert alert-danger">
+                        {{ form.non_field_errors }}
+                    </div>
+                    {% endif %}
+                    
+                    <div class="mb-3">
+                        <label class="form-label">{{ form.adjustment_type.label }} <span class="text-danger">*</span></label>
+                        {{ form.adjustment_type }}
+                        {% if form.adjustment_type.errors %}
+                            <div class="text-danger small">{{ form.adjustment_type.errors }}</div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">{{ form.quantity.label }} <span class="text-danger">*</span></label>
+                        {{ form.quantity }}
+                        {% if form.quantity.errors %}
+                            <div class="text-danger small">{{ form.quantity.errors }}</div>
+                        {% endif %}
+                        <small class="form-text text-muted">Enter the quantity to {{ form.adjustment_type.value|default:"adjust" }}</small>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">{{ form.notes.label }}</label>
+                        {{ form.notes }}
+                        {% if form.notes.errors %}
+                            <div class="text-danger small">{{ form.notes.errors }}</div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save me-2"></i>Update Stock
+                        </button>
+                        <a href="{% url 'product_list' %}" class="btn btn-secondary">
+                            <i class="fas fa-times me-2"></i>Cancel
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,632 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Create Product - Inventory Management System{% endblock %}
+
+{% block role_name %}stock{% endblock %}
+{% block role_display %}Stock Keeper{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #e65100;
+    --role-accent: #c8e6c9;
+    --role-primary-rgb: 230, 81, 0;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Stock Keeper{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_stock.html' %}
+{% endblock %}
+
+{% block alerts_list %}
+<div class="alert-item alert-urgent">
+    <div class="d-flex justify-content-between align-items-start">
+        <div>
+            <strong>Critical Low Stock</strong>
+            <p class="mb-0 text-muted small">5 items below critical threshold</p>
+        </div>
+        <small class="text-muted">5 min ago</small>
+    </div>
+</div>
+<div class="alert-item alert-warning">
+    <div class="d-flex justify-content-between align-items-start">
+        <div>
+            <strong>Expiring Products</strong>
+            <p class="mb-0 text-muted small">8 products expiring in 7 days</p>
+        </div>
+        <small class="text-muted">1 hour ago</small>
+    </div>
+</div>
+<div class="alert-item alert-info">
+    <div class="d-flex justify-content-between align-items-start">
+        <div>
+            <strong>Pending Delivery</strong>
+            <p class="mb-0 text-muted small">4 deliveries scheduled today</p>
+        </div>
+        <small class="text-muted">2 hours ago</small>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-plus-circle me-2"></i>Create New Product</h2>
+        <a href="{% url 'product_list' %}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Back to Products
+        </a>
+    </div>
+
+    <!-- Duplicate Warning Alert: when shown, all controls except Product Name are disabled until name is changed -->
+    <div id="duplicateWarning" class="alert alert-warning d-none mb-3">
+        <i class="fas fa-exclamation-triangle me-2"></i>
+        <strong>Duplicate Detection:</strong> Similar products found. Change the product name to continue; other fields will stay disabled until the name is unique.
+        <ul id="duplicateList" class="mb-0 mt-2"></ul>
+    </div>
+
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0">Product Information</h5>
+                </div>
+                <div class="card-body">
+                    <form method="post" id="productForm">
+                        {% csrf_token %}
+                        
+                        <div class="row g-3">
+                            <div class="col-md-12">
+                                <label class="form-label">Product Name <span class="text-danger">*</span></label>
+                                {{ form.name }}
+                                {% if form.name.errors %}
+                                    <div class="text-danger small">{{ form.name.errors }}</div>
+                                {% endif %}
+                            </div>
+                            
+                            <div class="col-md-6">
+                                <label class="form-label">Barcode</label>
+                                {{ form.barcode }}
+                                {% if form.barcode.errors %}
+                                    <div class="text-danger small">{{ form.barcode.errors }}</div>
+                                {% endif %}
+                                <small class="text-muted">Leave empty to auto-generate</small>
+                            </div>
+                            
+                            <div class="col-md-4">
+                                <label class="form-label">Category <span class="text-danger">*</span></label>
+                                <select id="parentCategorySelect" class="form-select" required>
+                                    <option value="">— Select category —</option>
+                                    {% for c in root_categories %}
+                                    <option value="{{ c.pk }}">{{ c.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-4" id="subcategoryWrap" style="display: none;">
+                                <label class="form-label">Subcategory</label>
+                                <select id="subcategorySelect" class="form-select">
+                                    <option value="">— None —</option>
+                                </select>
+                                <small class="text-muted">Shown only when category has subcategories.</small>
+                            </div>
+                            <input type="hidden" name="category" id="effectiveCategoryId" value="">
+                            <div class="col-md-12">
+                                <label class="form-label">Description</label>
+                                {{ form.description }}
+                                {% if form.description.errors %}
+                                    <div class="text-danger small">{{ form.description.errors }}</div>
+                                {% endif %}
+                            </div>
+                            <div class="col-md-12" id="categoryAttributesWrap" style="display: none;">
+                                <h6 class="mb-2">Category attributes (shared catalog rules)</h6>
+                                <div id="categoryAttributes"></div>
+                                <small class="text-muted">These fields appear only when the selected category has attribute rules. Some products can have none.</small>
+                            </div>
+                            <div class="col-md-12" id="customAttributesWrap">
+                                <h6 class="mb-2">Custom attributes <span class="text-muted small fw-normal">(optional — only this product; not in the shared catalog)</span></h6>
+                                <div id="customAttributesRows">
+                                    {% for row in product_custom_attributes %}
+                                    <div class="row g-2 mb-2 align-items-end custom-attr-row">
+                                        <div class="col-md-5"><input type="text" name="custom_attr_name" class="form-control form-control-sm" placeholder="Name" maxlength="200" value="{{ row.name }}"></div>
+                                        <div class="col-md-6"><input type="text" name="custom_attr_value" class="form-control form-control-sm" placeholder="Value" maxlength="500" value="{{ row.value }}"></div>
+                                        <div class="col-md-1"><button type="button" class="btn btn-outline-danger btn-sm w-100 remove-custom-attr" title="Remove" aria-label="Remove">&times;</button></div>
+                                    </div>
+                                    {% empty %}
+                                    <div class="row g-2 mb-2 align-items-end custom-attr-row">
+                                        <div class="col-md-5"><input type="text" name="custom_attr_name" class="form-control form-control-sm" placeholder="Name" maxlength="200"></div>
+                                        <div class="col-md-6"><input type="text" name="custom_attr_value" class="form-control form-control-sm" placeholder="Value" maxlength="500"></div>
+                                        <div class="col-md-1"><button type="button" class="btn btn-outline-danger btn-sm w-100 remove-custom-attr" title="Remove" aria-label="Remove">&times;</button></div>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                                <button type="button" class="btn btn-outline-secondary btn-sm" id="addCustomAttrRow"><i class="fas fa-plus me-1"></i>Add custom attribute</button>
+                            </div>
+                        </div>
+
+                        <hr class="my-4">
+
+                        <h6 class="mb-3">Units &amp; conversion <span class="text-muted">(Stock is always stored in base unit)</span></h6>
+                        <p class="text-muted small mb-3">Stock is stored in the base unit you select. Conversion defines how many base units are in one bulk unit (e.g. 24 can per crate).</p>
+                        <div class="row g-3">
+                            {% if form.base_unit %}
+                            <div class="col-md-3">
+                                <label class="form-label">Base unit <span class="text-danger">*</span></label>
+                                {{ form.base_unit }}
+                                {% if form.base_unit.errors %}
+                                    <div class="text-danger small">{{ form.base_unit.errors }}</div>
+                                {% endif %}
+                                <small class="text-muted">Required; stock is tracked in this unit</small>
+                            </div>
+                            {% endif %}
+                            <div class="col-md-3">
+                                <label class="form-label">Bulk unit (box, carton, etc.) <span class="text-danger">*</span></label>
+                                {{ form.bulk_unit }}
+                                {% if form.bulk_unit.errors %}
+                                    <div class="text-danger small">{{ form.bulk_unit.errors }}</div>
+                                {% endif %}
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">{{ form.conversion_factor.label }} <span class="text-danger">*</span></label>
+                                {{ form.conversion_factor }}
+                                {% if form.conversion_factor.help_text %}
+                                    <small class="text-muted">{{ form.conversion_factor.help_text }}</small>
+                                {% endif %}
+                                {% if form.conversion_factor.errors %}
+                                    <div class="text-danger small">{{ form.conversion_factor.errors }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <hr class="my-4">
+
+                        <div class="alert alert-info">
+                            Set percentage for selling price for retail, and wholesaler.
+                        </div>
+                        {% if price_lists %}
+                        <h6 class="mb-2">Price lists — view all and enter markup %</h6>
+                        <p class="text-muted small mb-2">Selling price = cost × (1 + markup%/100). Enter percentage in the textbox for each price list.</p>
+                        <div class="table-responsive mb-3">
+                            <table class="table table-sm table-bordered">
+                                <thead>
+                                    <tr><th>Price list</th><th>Markup %</th></tr>
+                                </thead>
+                                <tbody>
+                                    {% for pl in price_lists %}
+                                    <tr>
+                                        <td>{{ pl.name }}</td>
+                                        <td>
+                                            <input type="number" name="pl_{{ pl.id }}_markup" class="form-control form-control-sm" step="0.01" min="0" placeholder="e.g. 25"
+                                                   value="{% if pl.markup_percent is not None %}{{ pl.markup_percent }}{% endif %}">
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% endif %}
+
+                        <hr class="my-4">
+
+                        <h6 class="mb-3">Additional Settings</h6>
+                        <div class="row g-3">
+                            <div class="col-md-12">
+                                <p class="text-muted small mb-0">Sales tax is not stored on products. Configure VAT registration and rates under <strong>Sales → Business</strong> (admin); tax applies at POS checkout. Per-line taxable flag is set on the cart when selling.</p>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-check mt-4">
+                                    {{ form.has_expiry }}
+                                    <label class="form-check-label">Has Expiry Date</label>
+                                </div>
+                                {% if form.has_expiry.errors %}
+                                    <div class="text-danger small">{{ form.has_expiry.errors }}</div>
+                                {% endif %}
+                            </div>
+                            
+                            <div class="col-md-4">
+                                <label class="form-label">Shelf Life (days)</label>
+                                {{ form.shelf_life_days }}
+                                {% if form.shelf_life_days.errors %}
+                                    <div class="text-danger small">{{ form.shelf_life_days.errors }}</div>
+                                {% endif %}
+                                <small class="text-muted">If product has expiry</small>
+                            </div>
+                            
+                            <div class="col-md-4">
+                                <div class="form-check mt-4">
+                                    {{ form.requires_refrigeration }}
+                                    <label class="form-check-label">Requires Refrigeration</label>
+                                </div>
+                                {% if form.requires_refrigeration.errors %}
+                                    <div class="text-danger small">{{ form.requires_refrigeration.errors }}</div>
+                                {% endif %}
+                            </div>
+                            
+                            <div class="col-md-4">
+                                <div class="form-check mt-4">
+                                    {{ form.is_active }}
+                                    <label class="form-check-label">Active (Product is active and visible)</label>
+                                </div>
+                                {% if form.is_active.errors %}
+                                    <div class="text-danger small">{{ form.is_active.errors }}</div>
+                                {% endif %}
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-check mt-4">
+                                    {{ form.is_sellable }}
+                                    <label class="form-check-label">Sellable (available for sale at POS)</label>
+                                </div>
+                                {% if form.is_sellable.errors %}
+                                    <div class="text-danger small">{{ form.is_sellable.errors }}</div>
+                                {% endif %}
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-check mt-4">
+                                    {{ form.is_discontinued }}
+                                    <label class="form-check-label">Discontinued</label>
+                                </div>
+                                {% if form.is_discontinued.errors %}
+                                    <div class="text-danger small">{{ form.is_discontinued.errors }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <hr class="my-4">
+
+                        <div class="alert alert-warning">
+                            <strong>Product upload does not add stock.</strong> Quantity is set to 0. Use <strong>Stock Receiving</strong> to add quantities, batch numbers, and expiry dates.
+                        </div>
+
+                        <h6 class="mb-3">Inventory tracking (for Stock Receiving)</h6>
+                        <div class="row g-3">
+                            <div class="col-md-3">
+                                <div class="form-check mt-2">
+                                    {{ form.track_batch }}
+                                    <label class="form-check-label">{{ form.track_batch.label }}</label>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="form-check mt-2">
+                                    {{ form.track_expiry }}
+                                    <label class="form-check-label">{{ form.track_expiry.label }}</label>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="form-check mt-2">
+                                    {{ form.allow_serial }}
+                                    <label class="form-check-label">{{ form.allow_serial.label }}</label>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="form-check mt-2">
+                                    {{ form.allow_negative_stock }}
+                                    <label class="form-check-label">{{ form.allow_negative_stock.label }}</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <h6 class="mb-3 mt-3">Stock level thresholds (bulk unit)</h6>
+                        <div class="row g-3">
+                            <div class="col-md-3">
+                                <label class="form-label">Current stock (read-only)</label>
+                                <input type="text" class="form-control" value="0" readonly disabled>
+                                <small class="text-muted">Use Stock Receiving to add stock</small>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Min Stock Level (bulk unit)</label>
+                                {{ form.min_stock_level }}
+                                {% if form.min_stock_level.errors %}
+                                    <div class="text-danger small">{{ form.min_stock_level.errors }}</div>
+                                {% endif %}
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Max Stock Level (bulk unit)</label>
+                                {{ form.max_stock_level }}
+                                {% if form.max_stock_level.errors %}
+                                    <div class="text-danger small">{{ form.max_stock_level.errors }}</div>
+                                {% endif %}
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Reorder Point (bulk unit)</label>
+                                {{ form.reorder_point }}
+                                {% if form.reorder_point.errors %}
+                                    <div class="text-danger small">{{ form.reorder_point.errors }}</div>
+                                {% endif %}
+                                <small class="text-muted">When to reorder</small>
+                            </div>
+                        </div>
+                        
+                        <hr class="my-3">
+                        
+                        <h6 class="mb-3">Storage location (bulk unit)</h6>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Minimum (bulk unit) in Storage location</label>
+                                {{ form.min_warehouse_boxes }}
+                                {% if form.min_warehouse_boxes.errors %}
+                                    <div class="text-danger small">{{ form.min_warehouse_boxes.errors }}</div>
+                                {% endif %}
+                                <small class="text-muted">When to reorder from supplier</small>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Maximum (bulk unit) in Storage location</label>
+                                {{ form.max_warehouse_boxes }}
+                                {% if form.max_warehouse_boxes.errors %}
+                                    <div class="text-danger small">{{ form.max_warehouse_boxes.errors }}</div>
+                                {% endif %}
+                                <small class="text-muted">Storage location capacity limit</small>
+                            </div>
+                        </div>
+                        
+                        <hr class="my-3">
+                        
+                        <h6 class="mb-3">Stock section (base unit)</h6>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Minimum (base unit) in Stock section</label>
+                                {{ form.min_shelf_pieces }}
+                                {% if form.min_shelf_pieces.errors %}
+                                    <div class="text-danger small">{{ form.min_shelf_pieces.errors }}</div>
+                                {% endif %}
+                                <small class="text-muted">When stock section needs restocking</small>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Maximum (base unit) in Stock section</label>
+                                {{ form.max_shelf_pieces }}
+                                {% if form.max_shelf_pieces.errors %}
+                                    <div class="text-danger small">{{ form.max_shelf_pieces.errors }}</div>
+                                {% endif %}
+                                <small class="text-muted">Stock section capacity limit</small>
+                            </div>
+                            
+                            <div class="col-md-12">
+                                <div class="form-check">
+                                    {{ form.is_active }}
+                                    <label class="form-check-label">Active (Product is active and visible)</label>
+                                </div>
+                                {% if form.is_active.errors %}
+                                    <div class="text-danger small">{{ form.is_active.errors }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <div class="mt-4">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-save me-2"></i>Create Product
+                            </button>
+                            <a href="{% url 'product_list' %}" class="btn btn-secondary">
+                                <i class="fas fa-times me-2"></i>Cancel
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header bg-light">
+                    <h6 class="mb-0">Help & Tips</h6>
+                </div>
+                <div class="card-body">
+                    <ul class="list-unstyled mb-0">
+                        <li class="mb-2">
+                            <i class="fas fa-info-circle text-primary me-2"></i>
+                            <strong>Barcode:</strong> Leave empty to auto-generate or enter manually
+                        </li>
+                        <li class="mb-2">
+                            <i class="fas fa-info-circle text-primary me-2"></i>
+                            <strong>Pricing:</strong> Cost price is what you pay; retail is what customers pay
+                        </li>
+                        <li class="mb-2">
+                            <i class="fas fa-info-circle text-primary me-2"></i>
+                            <strong>Stock Levels:</strong> System will alert when stock falls below minimum
+                        </li>
+                        <li class="mb-2">
+                            <i class="fas fa-info-circle text-primary me-2"></i>
+                            <strong>Duplicate Check:</strong> System will warn if similar products exist
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Duplicate detection on name/barcode change
+    const nameField = document.getElementById('id_name');
+    const barcodeField = document.getElementById('id_barcode');
+    const duplicateWarning = document.getElementById('duplicateWarning');
+    const duplicateList = document.getElementById('duplicateList');
+    
+    function setFormDisabled(disabled) {
+        const form = document.getElementById('productForm');
+        if (!form) return;
+        [].slice.call(form.querySelectorAll('input, select, textarea, button')).forEach(function(el) {
+            if (el.id === 'id_name' || el.name === 'csrfmiddlewaretoken') return;
+            if (disabled) {
+                el.setAttribute('data-duplicate-disabled', '1');
+                el.disabled = true;
+            } else {
+                el.removeAttribute('data-duplicate-disabled');
+                el.disabled = false;
+            }
+        });
+    }
+
+    function checkDuplicates() {
+        const name = nameField?.value.trim();
+        const barcode = barcodeField?.value.trim();
+        
+        if (!name && !barcode) {
+            duplicateWarning.classList.add('d-none');
+            setFormDisabled(false);
+            return;
+        }
+        
+        const formData = new FormData();
+        formData.append('name', name || '');
+        formData.append('barcode', barcode || '');
+        formData.append('csrfmiddlewaretoken', document.querySelector('[name=csrfmiddlewaretoken]').value);
+        
+        fetch('{% url "product_duplicate_check" %}', {
+            method: 'POST',
+            body: formData
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.has_duplicates) {
+                duplicateList.innerHTML = data.duplicates.map(dup => 
+                    `<li><a href="/inventory/products/${dup.id}/">${dup.name}${dup.barcode ? ' (Barcode: ' + dup.barcode + ')' : ''}</a></li>`
+                ).join('');
+                duplicateWarning.classList.remove('d-none');
+                setFormDisabled(true);
+            } else {
+                duplicateWarning.classList.add('d-none');
+                setFormDisabled(false);
+            }
+        })
+        .catch(error => console.error('Error:', error));
+    }
+    
+    if (nameField) {
+        nameField.addEventListener('blur', checkDuplicates);
+        nameField.addEventListener('input', function() { checkDuplicates(); });
+    }
+    if (barcodeField) barcodeField.addEventListener('blur', checkDuplicates);
+    
+    // Category / subcategory: set effective category and load attributes
+    var parentCategorySelect = document.getElementById('parentCategorySelect');
+    var subcategorySelect = document.getElementById('subcategorySelect');
+    var subcategoryWrap = document.getElementById('subcategoryWrap');
+    var effectiveCategoryId = document.getElementById('effectiveCategoryId');
+    var categoryAttributesWrap = document.getElementById('categoryAttributesWrap');
+    var categoryAttributes = document.getElementById('categoryAttributes');
+
+    function setEffectiveCategory() {
+        var effective = (subcategorySelect && subcategorySelect.value) ? subcategorySelect.value : (parentCategorySelect && parentCategorySelect.value);
+        if (effectiveCategoryId) effectiveCategoryId.value = effective || '';
+        if (effective) loadAttributesForCategory(effective);
+        else {
+            categoryAttributesWrap.style.display = 'none';
+            categoryAttributes.innerHTML = '';
+        }
+    }
+
+    function loadSubcategories(parentId) {
+        if (!subcategorySelect) return;
+        subcategorySelect.innerHTML = '<option value="">— None —</option>';
+        subcategoryWrap.style.display = 'none';
+        if (!parentId) { setEffectiveCategory(); return; }
+        fetch('/inventory/api/subcategories-by-parent/' + parentId + '/')
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                (data.subcategories || []).forEach(function(s) {
+                    var opt = document.createElement('option');
+                    opt.value = s.id;
+                    opt.textContent = s.name;
+                    subcategorySelect.appendChild(opt);
+                });
+                subcategoryWrap.style.display = (data.subcategories && data.subcategories.length) ? 'block' : 'none';
+                setEffectiveCategory();
+            })
+            .catch(function() { setEffectiveCategory(); });
+    }
+
+    function loadAttributesForCategory(categoryId) {
+        if (!categoryAttributes) return;
+        categoryAttributes.innerHTML = '<p class="text-muted small">Loading…</p>';
+        fetch('/inventory/api/attributes-by-category/' + categoryId + '/')
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                var html = '';
+                (data.attributes || []).forEach(function(a) {
+                    var name = 'attr_' + (a.code_key || ('attr_' + a.id));
+                    var label = a.name + (a.required ? ' <span class="text-danger">*</span>' : '');
+                    if (a.type === 'dropdown') {
+                        html += '<div class="mb-2"><label class="form-label">' + label + '</label><select name="' + name + '" class="form-select">';
+                        html += '<option value="">— Select —</option>';
+                        (a.options || []).forEach(function(o) {
+                            html += '<option value="' + (o.code || o.short_code || o.value) + '">' + (o.value || o.code) + '</option>';
+                        });
+                        html += '</select></div>';
+                    } else if (a.type === 'boolean' || a.type === 'checkbox') {
+                        html += '<div class="mb-2"><div class="form-check"><input type="checkbox" name="' + name + '" value="1" class="form-check-input" id="' + name + '"><label class="form-check-label" for="' + name + '">' + a.name + '</label></div></div>';
+                    } else {
+                        var type = (a.type === 'number') ? 'number' : (a.type === 'date' || a.type === 'year') ? a.type : 'text';
+                        html += '<div class="mb-2"><label class="form-label">' + label + '</label><input type="' + type + '" name="' + name + '" class="form-control"></div>';
+                    }
+                });
+                categoryAttributes.innerHTML = html || '<p class="text-muted small">No attributes for this category.</p>';
+                categoryAttributesWrap.style.display = 'block';
+            })
+            .catch(function() {
+                categoryAttributes.innerHTML = '<p class="text-muted small">Could not load attributes.</p>';
+                categoryAttributesWrap.style.display = 'block';
+            });
+    }
+
+    if (parentCategorySelect) {
+        parentCategorySelect.addEventListener('change', function() { loadSubcategories(this.value); });
+    }
+    if (subcategorySelect) {
+        subcategorySelect.addEventListener('change', setEffectiveCategory);
+    }
+
+    // Pre-fill category/subcategory from query (e.g. from Direct Stock Receiving "Create new product" link)
+    var initialCategory = '{{ initial_category|default:""|escapejs }}';
+    var initialSubcategory = '{{ initial_subcategory|default:""|escapejs }}';
+    if (initialCategory && parentCategorySelect) {
+        var catOpt = parentCategorySelect.querySelector('option[value="' + initialCategory + '"]');
+        if (catOpt) {
+            parentCategorySelect.value = initialCategory;
+            loadSubcategories(initialCategory);
+            if (initialSubcategory && subcategorySelect) {
+                setTimeout(function() {
+                    var subOpt = subcategorySelect.querySelector('option[value="' + initialSubcategory + '"]');
+                    if (subOpt) {
+                        subcategorySelect.value = initialSubcategory;
+                        setEffectiveCategory();
+                    }
+                }, 300);
+            } else {
+                setTimeout(setEffectiveCategory, 300);
+            }
+        }
+    }
+
+    document.getElementById('productForm').addEventListener('submit', function() {
+        var effective = (subcategorySelect && subcategorySelect.value) ? subcategorySelect.value : (parentCategorySelect && parentCategorySelect.value);
+        if (effectiveCategoryId) effectiveCategoryId.value = effective || '';
+    });
+
+    (function () {
+        var rows = document.getElementById('customAttributesRows');
+        var addBtn = document.getElementById('addCustomAttrRow');
+        if (!rows || !addBtn) return;
+        function rowTemplate() {
+            var wrap = document.createElement('div');
+            wrap.className = 'row g-2 mb-2 align-items-end custom-attr-row';
+            wrap.innerHTML = '<div class="col-md-5"><input type="text" name="custom_attr_name" class="form-control form-control-sm" placeholder="Name" maxlength="200"></div>' +
+                '<div class="col-md-6"><input type="text" name="custom_attr_value" class="form-control form-control-sm" placeholder="Value" maxlength="500"></div>' +
+                '<div class="col-md-1"><button type="button" class="btn btn-outline-danger btn-sm w-100 remove-custom-attr" title="Remove" aria-label="Remove">&times;</button></div>';
+            return wrap;
+        }
+        addBtn.addEventListener('click', function () { rows.appendChild(rowTemplate()); });
+        rows.addEventListener('click', function (e) {
+            if (!e.target.closest('.remove-custom-attr')) return;
+            var row = e.target.closest('.custom-attr-row');
+            if (!row || rows.querySelectorAll('.custom-attr-row').length <= 1) {
+                row.querySelectorAll('input').forEach(function (inp) { inp.value = ''; });
+                return;
+            }
+            row.remove();
+        });
+    })();
+</script>
+{% endblock %}

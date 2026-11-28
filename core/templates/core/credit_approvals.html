@@ -1,0 +1,154 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Credit Approvals - Store Manager - Inventory Management System{% endblock %}
+
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Manager{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #1b5e20;
+    --role-accent: #4dd0e1;
+    --role-primary-rgb: 27, 94, 32;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Store Manager{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="dashboard-card">
+        <div class="dashboard-card-header d-flex justify-content-between align-items-center flex-wrap">
+            <h5 class="dashboard-card-title mb-0">
+                <i class="fas fa-credit-card me-2"></i>Credit applications
+            </h5>
+        </div>
+        <div class="card-body">
+            <form method="get" class="row g-2 mb-3">
+                <div class="col-md-2">
+                    <label class="form-label small">Status</label>
+                    <select name="status" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        <option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>Pending</option>
+                        <option value="approved" {% if status_filter == 'approved' %}selected{% endif %}>Approved</option>
+                        <option value="rejected" {% if status_filter == 'rejected' %}selected{% endif %}>Rejected</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small">Search (customer, purpose)</label>
+                    <input type="text" name="search" class="form-control form-control-sm" value="{{ search }}" placeholder="Search...">
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+                </div>
+            </form>
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Customer</th>
+                            <th>Requested Amount</th>
+                            <th>Purpose</th>
+                            <th>Request Date</th>
+                            <th>Current Limit</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for credit in credit_list %}
+                        <tr>
+                            <td>{{ credit.customer.name|default:"—" }}</td>
+                            <td>GH₵{{ credit.requested_amount|floatformat:2 }}</td>
+                            <td>{{ credit.purpose|truncatewords:8 }}</td>
+                            <td>{{ credit.created_at|date:"Y-m-d" }}</td>
+                            <td>GH₵{{ credit.customer.credit_limit|floatformat:2 }}</td>
+                            <td>
+                                {% if credit.status == 'pending' %}
+                                <span class="badge bg-warning">Pending</span>
+                                {% elif credit.status == 'approved' %}
+                                <span class="badge bg-success">Approved</span>
+                                {% else %}
+                                <span class="badge bg-danger">Rejected</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if credit.status == 'pending' %}
+                                <a href="{% url 'mm_approve_credit' credit.id %}" class="btn btn-sm btn-success me-1" title="Approve / Reject">
+                                    <i class="fas fa-check me-1"></i>Review
+                                </a>
+                                {% else %}
+                                <span class="text-muted small">{% if credit.approver %}By {{ credit.approver.get_full_name|default:credit.approver.username }}{% endif %}</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="7" class="text-center text-muted">No credit applications found.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if page_obj.has_other_pages %}
+            <nav class="mt-2">
+                <ul class="pagination pagination-sm mb-0">
+                    {% if page_obj.has_previous %}
+                    <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}&status={{ status_filter }}&search={{ search }}">Previous</a></li>
+                    {% endif %}
+                    <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
+                    {% if page_obj.has_next %}
+                    <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}&status={{ status_filter }}&search={{ search }}">Next</a></li>
+                    {% endif %}
+                </ul>
+            </nav>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- All customers who bought on credit (from completed credit sales) -->
+    <div class="dashboard-card mt-4">
+        <div class="dashboard-card-header">
+            <h5 class="dashboard-card-title mb-0">
+                <i class="fas fa-users me-2"></i>All customers who bought on credit
+            </h5>
+        </div>
+        <div class="card-body">
+            <p class="text-muted small mb-3">Customers with at least one completed sale on credit. Data from sales records.</p>
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Customer</th>
+                            <th>Phone</th>
+                            <th>Credit limit</th>
+                            <th>Outstanding balance</th>
+                            <th class="text-end">Total credit sales</th>
+                            <th>Last credit sale</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in credit_customers_list %}
+                        <tr>
+                            <td>{{ item.customer.name }}</td>
+                            <td>{{ item.customer.phone|default:"—" }}</td>
+                            <td>GH₵{{ item.customer.credit_limit|floatformat:2 }}</td>
+                            <td>GH₵{{ item.customer.outstanding_balance|floatformat:2 }}</td>
+                            <td class="text-end">GH₵{{ item.total_credit_sales|floatformat:2 }}</td>
+                            <td>{{ item.last_credit_sale|date:"Y-m-d H:i"|default:"—" }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="6" class="text-center text-muted">No customers have bought on credit yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

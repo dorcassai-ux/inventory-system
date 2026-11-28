@@ -1,0 +1,108 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Locations - Admin - Inventory{% endblock %}
+{% block role_name %}admin{% endblock %}
+{% block role_display %}Administrator{% endblock %}
+{% block sidebar_title %}System Admin{% endblock %}
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-warehouse me-2"></i>Locations</h2>
+        <a href="{% url 'mm_admin_location_add' %}" class="btn btn-primary"><i class="fas fa-plus me-2"></i>Add Location</a>
+    </div>
+
+    <h5 class="mb-2">Shelves &amp; storage locations</h5>
+    <div class="card mb-3">
+        <div class="card-body py-2">
+            <form method="get" action="{% url 'mm_admin_location_list' %}" class="row g-2 align-items-end flex-wrap">
+                <div class="col-auto">
+                    <label class="form-label small mb-0">Search</label>
+                    <input type="text" name="search" class="form-control form-control-sm" value="{{ search }}" placeholder="Name or code...">
+                </div>
+                <div class="col-auto">
+                    <label class="form-label small mb-0">Warehouse</label>
+                    <select name="warehouse" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        {% for wh in warehouses %}
+                        <option value="{{ wh.pk }}" {% if warehouse_id == wh.pk|stringformat:"s" %}selected{% endif %}>{{ wh.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-auto">
+                    <label class="form-label small mb-0">Type</label>
+                    <select name="type" class="form-select form-select-sm">
+                        <option value="">All</option>
+                        {% for value, label in location_types %}
+                        <option value="{{ value }}" {% if location_type == value %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-auto">
+                    <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+                    <a href="{% url 'mm_admin_location_list' %}" class="btn btn-sm btn-outline-secondary">Clear</a>
+                </div>
+            </form>
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Code</th>
+                            <th>Name</th>
+                            <th>Type</th>
+                            <th>Storage location</th>
+                            <th>Selling (POS)</th>
+                            <th>Active</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for loc in locations %}
+                        <tr>
+                            <td><code>{{ loc.location_code }}</code></td>
+                            <td>{{ loc.name }}</td>
+                            <td><span class="badge bg-secondary">{{ loc.get_location_type_display }}</span></td>
+                            <td>{{ loc.parent_location.name|default:"—" }}</td>
+                            <td>{% if loc.is_selling %}<span class="badge bg-info" title="POS deducts from this location">Yes</span>{% else %}<span class="text-muted">No</span>{% endif %}</td>
+                            <td>{% if loc.is_active %}<span class="text-success">Yes</span>{% else %}<span class="text-muted">No</span>{% endif %}</td>
+                            <td>
+                                <a href="{% url 'mm_admin_location_view' loc.pk %}" class="btn btn-sm btn-outline-secondary me-1">View</a>
+                                <a href="{% url 'mm_admin_location_history' loc.pk %}" class="btn btn-sm btn-outline-dark me-1">History</a>
+                                <a href="{% url 'mm_admin_location_edit' loc.pk %}" class="btn btn-sm btn-outline-primary me-1">Edit</a>
+                                <form method="post" action="{% url 'mm_admin_location_delete' loc.pk %}" class="d-inline" onsubmit="return confirm('Delete location \u201C{{ loc.name }}\u201D? This will fail if the location is used in stock movements.');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="7" class="text-center text-muted">No locations yet. <a href="{% url 'mm_admin_location_add' %}">Add a location</a> (shelf, refrigerator, etc.).</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if locations.paginator.num_pages > 1 %}
+            <nav class="mt-3">
+                <ul class="pagination pagination-sm mb-0">
+                    {% if locations.has_previous %}
+                    <li class="page-item"><a class="page-link" href="?page={{ locations.previous_page_number }}{% if search %}&search={{ search|urlencode }}{% endif %}{% if location_type %}&type={{ location_type|urlencode }}{% endif %}{% if warehouse_id %}&warehouse={{ warehouse_id|urlencode }}{% endif %}">Previous</a></li>
+                    {% endif %}
+                    <li class="page-item disabled"><span class="page-link">Page {{ locations.number }} of {{ locations.paginator.num_pages }}</span></li>
+                    {% if locations.has_next %}
+                    <li class="page-item"><a class="page-link" href="?page={{ locations.next_page_number }}{% if search %}&search={{ search|urlencode }}{% endif %}{% if location_type %}&type={{ location_type|urlencode }}{% endif %}{% if warehouse_id %}&warehouse={{ warehouse_id|urlencode }}{% endif %}">Next</a></li>
+                    {% endif %}
+                </ul>
+            </nav>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Generate VAT Return - Store Back Office - Inventory Management System{% endblock %}
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Back Office{% endblock %}
+{% block role_styles %}
+<style>:root { --role-primary: #4a148c; --role-accent: #a5f3fc; }</style>
+{% endblock %}
+{% block sidebar_title %}Store Back Office{% endblock %}
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-calculator me-2"></i>Generate VAT Return (GRA)</h2>
+        <div class="d-flex gap-2">
+            <a href="{% url 'gra_tax_compliance' %}" class="btn btn-outline-secondary">Tax process guide</a>
+            <a href="{% url 'vat_returns' %}" class="btn btn-outline-secondary">Back to VAT Returns</a>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            <p class="text-muted">Figures come from <strong>Tax Management</strong>: <code>SaleTax</code> / <code>PurchaseTax</code> (VAT-like vs other categories), plus approved expense input VAT when scope is <strong>all businesses</strong>. Net VAT = output VAT-like − total claimable input VAT-like.</p>
+            <p class="small text-muted mb-3">Hover the info labels to see quick notes for each field.</p>
+            <form method="post">
+                {% csrf_token %}
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label" title="GRA VAT registration number for this filing scope.">VAT registration number</label>
+                        {{ form.vat_registration_number }}
+                        {% if form.vat_registration_number.errors %}<div class="text-danger small">{{ form.vat_registration_number.errors }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" title="Choose one business or leave blank for all businesses.">Business scope</label>
+                        {{ form.business }}
+                        {% if form.business.help_text %}<div class="form-text">{{ form.business.help_text }}</div>{% endif %}
+                        {% if form.business.errors %}<div class="text-danger small">{{ form.business.errors }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" title="How often this return is filed (monthly/quarterly/etc).">Period type</label>
+                        {{ form.period_type }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" title="Start date for sales and purchases included in this return.">Period start</label>
+                        {{ form.period_start }}
+                        {% if form.period_start.errors %}<div class="text-danger small">{{ form.period_start.errors }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" title="End date for sales and purchases included in this return.">Period end</label>
+                        {{ form.period_end }}
+                        {% if form.period_end.errors %}<div class="text-danger small">{{ form.period_end.errors }}</div>{% endif %}
+                    </div>
+                    <div class="col-12">
+                        <div class="form-check mb-2" title="If enabled, inventory input VAT is counted only where supplier invoice number is recorded.">
+                            {{ form.require_supplier_invoice_for_input }}
+                            <label class="form-check-label" for="{{ form.require_supplier_invoice_for_input.id_for_label }}">Require supplier invoice for input VAT</label>
+                        </div>
+                        {% if form.require_supplier_invoice_for_input.help_text %}<div class="form-text">{{ form.require_supplier_invoice_for_input.help_text }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" title="Manual correction for penalties or prior-period adjustments.">Adjustments total</label>
+                        {{ form.adjustments_total }}
+                        {% if form.adjustments_total.help_text %}<div class="form-text">{{ form.adjustments_total.help_text }}</div>{% endif %}
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" title="Internal notes for this return (not tax calculation input).">Notes</label>
+                        {{ form.notes }}
+                    </div>
+                </div>
+                <div class="mt-4">
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-calculator me-1"></i>Calculate & Save VAT Return</button>
+                    <a href="{% url 'vat_returns' %}" class="btn btn-outline-secondary">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

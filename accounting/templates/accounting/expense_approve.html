@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Approve Expense - Store Back Office - Inventory Management System{% endblock %}
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Back Office{% endblock %}
+{% block role_styles %}
+<style>:root { --role-primary: #4a148c; --role-accent: #a5f3fc; }</style>
+{% endblock %}
+{% block sidebar_title %}Store Back Office{% endblock %}
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-check-circle me-2"></i>Approve / Reject Expense</h2>
+        <a href="{% url 'expense_list' %}" class="btn btn-outline-secondary">Back to list</a>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header"><strong>{{ expense.expense_id|default:expense.id }}</strong> — {{ expense.category.name }}</div>
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-6">
+                    <p><strong>Date:</strong> {{ expense.expense_date }}</p>
+                    <p><strong>Vendor:</strong> {{ expense.vendor|default:"—" }}</p>
+                    <p><strong>Amount:</strong> GH₵{{ expense.amount }}</p>
+                    <p><strong>VAT / Input VAT:</strong> GH₵{{ expense.vat_amount }} / GH₵{{ expense.input_vat_amount }}</p>
+                </div>
+                <div class="col-md-6">
+                    <p><strong>Payment method:</strong> {{ expense.get_payment_method_display }}</p>
+                    <p><strong>Recorded by:</strong> {{ expense.recorded_by.get_full_name|default:expense.recorded_by.username }}</p>
+                </div>
+            </div>
+            <p><strong>Description:</strong></p>
+            <p>{{ expense.description }}</p>
+            {% if expense.receipt %}
+            <p><strong>Receipt:</strong> <a href="{{ expense.receipt.url }}" target="_blank">View receipt</a></p>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            <form method="post">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label class="form-label">Approval notes (optional)</label>
+                    <textarea name="approval_notes" class="form-control" rows="2" placeholder="Add notes for approval or rejection"></textarea>
+                </div>
+                <button type="submit" name="action" value="approve" class="btn btn-success me-2"><i class="fas fa-check me-1"></i>Approve</button>
+                <button type="submit" name="action" value="reject" class="btn btn-danger"><i class="fas fa-times me-1"></i>Reject</button>
+                <a href="{% url 'expense_list' %}" class="btn btn-outline-secondary ms-2">Cancel</a>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

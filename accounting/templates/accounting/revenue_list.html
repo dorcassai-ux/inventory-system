@@ -1,0 +1,127 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Revenue - Store Back Office - Inventory Management System{% endblock %}
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Back Office{% endblock %}
+{% block role_styles %}
+<style>:root { --role-primary: #4a148c; --role-accent: #a5f3fc; }</style>
+{% endblock %}
+{% block sidebar_title %}Store Back Office{% endblock %}
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <h2><i class="fas fa-coins me-2"></i>Revenue (Sales)</h2>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-3 align-items-end">
+                <div class="col-md-2">
+                    <label class="form-label">From</label>
+                    <input type="date" name="date_from" class="form-control" value="{{ date_from|default:'' }}">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">To</label>
+                    <input type="date" name="date_to" class="form-control" value="{{ date_to|default:'' }}">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Search (customer, invoice, sale #)</label>
+                    <input type="text" name="search" class="form-control" placeholder="Name, invoice, ID..." value="{{ search|default:'' }}">
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-outline-primary"><i class="fas fa-filter me-1"></i>Filter</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="row mb-4">
+        <div class="col-md-2"><div class="card bg-light"><div class="card-body"><strong>Total Revenue</strong><br><span class="h5">GH₵{{ summary.total|default:0 }}</span></div></div></div>
+        {% for tb in tax_breakdown %}
+        <div class="col-md-2"><div class="card bg-light"><div class="card-body"><strong>{{ tb.name }}</strong><br><span class="h6">GH₵{{ tb.amount|floatformat:2 }}</span></div></div></div>
+        {% endfor %}
+        <div class="col-md-2"><div class="card bg-light"><div class="card-body"><strong>Expense Made</strong><br><span class="h5">GH₵{{ expense_made|default:0 }}</span></div></div></div>
+        <div class="col-md-2"><div class="card bg-success text-white"><div class="card-body"><strong>Money Left</strong><br><span class="h5">GH₵{{ money_left|default:0 }}</span></div></div></div>
+    </div>
+    <p class="text-muted">Count: {{ summary.count|default:0 }} completed sales. Tax breakdown and category breakdown use <strong>active tax rates</strong> from Tax Management → Tax on Goods. Money left = revenue − taxes − expenses.</p>
+
+    <div class="card mb-4">
+        <div class="card-header"><h5 class="mb-0">Category breakdown (taxes &amp; expenses)</h5></div>
+        <div class="card-body table-responsive">
+            <table class="table table-sm table-hover">
+                <thead><tr><th>Category</th><th>Type</th><th class="text-end">Amount (GH₵)</th></tr></thead>
+                <tbody>
+                    {% for row in category_breakdown %}
+                    <tr><td>{{ row.category }}</td><td>{{ row.type }}</td><td class="text-end">GH₵{{ row.amount|floatformat:2 }}</td></tr>
+                    {% empty %}
+                    <tr><td colspan="3" class="text-center text-muted">No data in this period.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Sale / Invoice</th>
+                        <th>Customer</th>
+                        <th>Total</th>
+                        {% for tb in tax_breakdown %}
+                        <th>{{ tb.name }}</th>
+                        {% endfor %}
+                        <th>Remaining (after tax)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in sales %}
+                    <tr>
+                        <td>{{ s.sale_date|date:"Y-m-d H:i" }}</td>
+                        <td>#{{ s.id }}{% if s.invoice_number %} {{ s.invoice_number }}{% endif %}</td>
+                        <td>{{ s.customer.name|default:"Walk-in" }}</td>
+                        <td>GH₵{{ s.total_amount }}</td>
+                        {% for tb in tax_breakdown %}
+                        <td>GH₵{% if tb.code == 'VAT' %}{{ s.vat_amount|default:0 }}{% elif tb.code == 'NHIL' %}{{ s.nhil_amount|default:0 }}{% elif tb.code == 'GETFUND' %}{{ s.getfund_amount|default:0 }}{% else %}0{% endif %}</td>
+                        {% endfor %}
+                        <td>GH₵{{ s.remaining_after_tax|floatformat:2 }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="100" class="text-center text-muted">No sales in this period.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="card-footer d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span class="text-muted">
+                Showing {{ sales.start_index }}–{{ sales.end_index }} of {{ sales.paginator.count }} sales
+                {% if sales.paginator.num_pages > 1 %}(Page {{ sales.number }} of {{ sales.paginator.num_pages }}){% endif %}
+            </span>
+            <ul class="pagination pagination-sm mb-0">
+                {% if sales.has_previous %}
+                <li class="page-item"><a class="page-link" href="?page=1{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}{% if search %}&search={{ search|urlencode }}{% endif %}">First</a></li>
+                <li class="page-item"><a class="page-link" href="?page={{ sales.previous_page_number }}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}{% if search %}&search={{ search|urlencode }}{% endif %}">Previous</a></li>
+                {% endif %}
+                {% for p in sales.paginator.page_range %}
+                    {% if p == sales.number %}
+                    <li class="page-item active"><span class="page-link">{{ p }}</span></li>
+                    {% elif p >= sales.number|add:"-2" and p <= sales.number|add:"2" %}
+                    <li class="page-item"><a class="page-link" href="?page={{ p }}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}{% if search %}&search={{ search|urlencode }}{% endif %}">{{ p }}</a></li>
+                    {% endif %}
+                {% endfor %}
+                {% if sales.has_next %}
+                <li class="page-item"><a class="page-link" href="?page={{ sales.next_page_number }}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}{% if search %}&search={{ search|urlencode }}{% endif %}">Next</a></li>
+                <li class="page-item"><a class="page-link" href="?page={{ sales.paginator.num_pages }}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}{% if search %}&search={{ search|urlencode }}{% endif %}">Last</a></li>
+                {% endif %}
+            </ul>
+        </div>
+    </div>
+</div>
+{% endblock %}

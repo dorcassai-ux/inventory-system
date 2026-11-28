@@ -1,0 +1,135 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Payables Aging - Store Back Office - Inventory Management System{% endblock %}
+
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Back Office{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #4a148c;
+    --role-accent: #a5f3fc;
+    --role-primary-rgb: 74, 20, 140;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Store Back Office{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-file-invoice-dollar me-2"></i>Payables Aging Report</h2>
+        <div class="d-flex gap-2">
+            <a href="{% url 'supplier_payment_allocate' %}" class="btn btn-primary">
+                <i class="fas fa-money-check-alt me-2"></i>Record supplier payment
+            </a>
+            <a href="{% url 'accounting_index' %}" class="btn btn-secondary">
+                <i class="fas fa-arrow-left me-2"></i>Back
+            </a>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <div class="col-md-3">
+            <div class="card border-primary">
+                <div class="card-body text-center">
+                    <h6 class="text-muted">Current</h6>
+                    <h4 class="text-primary">GH₵{{ aging_summary.current|floatformat:2 }}</h4>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-warning">
+                <div class="card-body text-center">
+                    <h6 class="text-muted">1-30 Days</h6>
+                    <h4 class="text-warning">GH₵{{ aging_summary.days_30|floatformat:2 }}</h4>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-warning">
+                <div class="card-body text-center">
+                    <h6 class="text-muted">31-60 Days</h6>
+                    <h4 class="text-warning">GH₵{{ aging_summary.days_60|floatformat:2 }}</h4>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-danger">
+                <div class="card-body text-center">
+                    <h6 class="text-muted">Over 90 Days</h6>
+                    <h4 class="text-danger">GH₵{{ aging_summary.over_90|floatformat:2 }}</h4>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h5 class="mb-0">Payables by Age</h5>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Supplier</th>
+                            <th>Invoice #</th>
+                            <th class="text-end">Amount</th>
+                            <th class="text-end">Input VAT</th>
+                            <th class="text-end">Other taxes</th>
+                            <th class="text-end">Paid</th>
+                            <th class="text-end">Balance</th>
+                            <th>Due Date</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for payable in payables_page %}
+                        <tr>
+                            <td>{{ payable.supplier.name }}</td>
+                            <td>{{ payable.invoice_number }}</td>
+                            <td class="text-end">GH₵ {{ payable.amount|floatformat:2 }}</td>
+                            <td class="text-end">GH₵ {{ payable.input_vat_display|default:0|floatformat:2 }}</td>
+                            <td class="text-end">GH₵ {{ payable.other_tax_display|default:0|floatformat:2 }}</td>
+                            <td class="text-end">GH₵ {{ payable.paid_amount|floatformat:2 }}</td>
+                            <td class="text-end"><strong>GH₵ {{ payable.balance|floatformat:2 }}</strong></td>
+                            <td>{{ payable.due_date|date:"M d, Y" }}</td>
+                            <td>
+                                {% if payable.status == 'paid' %}
+                                    <span class="badge bg-success">Paid</span>
+                                {% elif payable.status == 'overdue' %}
+                                    <span class="badge bg-danger">Overdue</span>
+                                {% else %}
+                                    <span class="badge bg-warning">{{ payable.status|title }}</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="9" class="text-center text-muted">No payables found</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% if payables_page.paginator.num_pages > 1 %}
+        <div class="card-footer">
+            <nav><ul class="pagination pagination-sm mb-0">
+                {% if payables_page.has_previous %}<li class="page-item"><a class="page-link" href="?page={{ payables_page.previous_page_number }}">Previous</a></li>{% endif %}
+                <li class="page-item disabled"><span class="page-link">Page {{ payables_page.number }} of {{ payables_page.paginator.num_pages }}</span></li>
+                {% if payables_page.has_next %}<li class="page-item"><a class="page-link" href="?page={{ payables_page.next_page_number }}">Next</a></li>{% endif %}
+            </ul></nav>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,92 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ location.name }} - Admin - Locations{% endblock %}
+{% block role_name %}admin{% endblock %}
+{% block role_display %}Administrator{% endblock %}
+{% block sidebar_title %}System Admin{% endblock %}
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-warehouse me-2"></i>{{ location.name }}</h2>
+        <div>
+            <a href="{% url 'mm_admin_location_edit' location.pk %}" class="btn btn-primary"><i class="fas fa-edit me-2"></i>Edit</a>
+            <a href="{% url 'mm_admin_location_history' location.pk %}" class="btn btn-outline-dark"><i class="fas fa-history me-2"></i>History</a>
+            <a href="{% url 'mm_admin_location_list' %}" class="btn btn-outline-secondary">Back to list</a>
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-md-6">
+            <div class="card mb-4">
+                <div class="card-header">Details</div>
+                <div class="card-body">
+                    <table class="table table-sm table-borderless mb-0">
+                        <tr><td class="text-muted">Code</td><td><code>{{ location.location_code }}</code></td></tr>
+                        <tr><td class="text-muted">Type</td><td><span class="badge bg-secondary">{{ location.get_location_type_display }}</span></td></tr>
+                        <tr><td class="text-muted">Parent</td><td>{{ location.parent_location.name|default:"—" }}</td></tr>
+                        <tr><td class="text-muted">Active</td><td>{% if location.is_active %}Yes{% else %}No{% endif %}</td></tr>
+                        {% if location.description %}
+                        <tr><td class="text-muted">Description</td><td>{{ location.description }}</td></tr>
+                        {% endif %}
+                        {% if location.capacity_limit %}
+                        <tr><td class="text-muted">Capacity limit</td><td>{{ location.capacity_limit }}</td></tr>
+                        {% endif %}
+                        {% if location.temperature_requirement %}
+                        <tr><td class="text-muted">Temperature</td><td>{{ location.temperature_requirement }}</td></tr>
+                        {% endif %}
+                        {% if location.responsible_staff %}
+                        <tr><td class="text-muted">Responsible</td><td>{{ location.responsible_staff.get_full_name|default:location.responsible_staff.username }}</td></tr>
+                        {% endif %}
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card mb-4">
+                <div class="card-header">Stock at this location</div>
+                <div class="card-body">
+                    <p class="mb-2">Total retail units: <strong>{{ total_retail }}</strong></p>
+                    <p class="mb-0">Total bulk units: <strong>{{ total_bulk }}</strong></p>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-header">Stock items (cached)</div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-sm table-hover">
+                    <thead>
+                        <tr>
+                            <th>Product</th>
+                            <th>Retail qty</th>
+                            <th>Bulk qty</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in stock_items %}
+                        <tr>
+                            <td>{{ item.product.name }}</td>
+                            <td>{{ item.quantity }}</td>
+                            <td>{{ item.quantity_bulk }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="3" class="text-center text-muted">No stock records at this location.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="mt-3">
+                <a href="{% url 'mm_admin_location_history' location.pk %}" class="btn btn-outline-dark btn-sm">
+                    <i class="fas fa-history me-1"></i>View full movement history
+                </a>
+                <small class="text-muted ms-2">Movement history is the source of truth for stock (in/out/transfer/sale/receiving/adjustment).</small>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

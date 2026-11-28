@@ -1,0 +1,162 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{% if location %}Edit{% else %}Create{% endif %} Location - Inventory Management System{% endblock %}
+
+{% block role_name %}stock{% endblock %}
+{% block role_display %}Stock Keeper{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #e65100;
+    --role-accent: #c8e6c9;
+    --role-primary-rgb: 230, 81, 0;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Stock Keeper{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_stock.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-map-marker-alt me-2"></i>{% if location %}Edit{% else %}Create{% endif %} Location</h2>
+        <a href="{% url 'location_list' %}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Back to List
+        </a>
+    </div>
+
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Location Information</h5>
+                </div>
+                <div class="card-body">
+                    <form method="post">
+                        {% csrf_token %}
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">{{ form.name.label }} <span class="text-danger">*</span></label>
+                                {{ form.name }}
+                                {% if form.name.errors %}
+                                <div class="text-danger small">{{ form.name.errors }}</div>
+                                {% endif %}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">{{ form.location_type.label }} <span class="text-danger">*</span></label>
+                                {{ form.location_type }}
+                                {% if form.location_type.errors %}
+                                <div class="text-danger small">{{ form.location_type.errors }}</div>
+                                {% endif %}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">{{ form.parent_location.label }}</label>
+                                {{ form.parent_location }}
+                                {% if form.parent_location.errors %}
+                                <div class="text-danger small">{{ form.parent_location.errors }}</div>
+                                {% endif %}
+                                <small class="text-muted">Optional. If set, this location is a child of the selected storage location.</small>
+                            </div>
+                            <div class="col-md-12">
+                                <label class="form-label">{{ form.description.label }}</label>
+                                {{ form.description }}
+                                {% if form.description.errors %}
+                                <div class="text-danger small">{{ form.description.errors }}</div>
+                                {% endif %}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">{{ form.capacity_limit.label }}</label>
+                                {{ form.capacity_limit }}
+                                {% if form.capacity_limit.errors %}
+                                <div class="text-danger small">{{ form.capacity_limit.errors }}</div>
+                                {% endif %}
+                                <small class="text-muted">Maximum capacity in retail units</small>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">{{ form.temperature_requirement.label }}</label>
+                                {{ form.temperature_requirement }}
+                                {% if form.temperature_requirement.errors %}
+                                <div class="text-danger small">{{ form.temperature_requirement.errors }}</div>
+                                {% endif %}
+                                <small class="text-muted">e.g., 2-8°C</small>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">{{ form.responsible_staff.label }}</label>
+                                {{ form.responsible_staff }}
+                                {% if form.responsible_staff.errors %}
+                                <div class="text-danger small">{{ form.responsible_staff.errors }}</div>
+                                {% endif %}
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-check mt-4">
+                                    {{ form.is_active }}
+                                    <label class="form-check-label" for="{{ form.is_active.id_for_label }}">
+                                        {{ form.is_active.label }}
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-check mt-4">
+                                    {{ form.is_selling }}
+                                    <label class="form-check-label" for="{{ form.is_selling.id_for_label }}">
+                                        {{ form.is_selling.label }}
+                                    </label>
+                                </div>
+                                <small class="text-muted">Check if POS sells from this location (stock deducted here). Single location: check this. Multi: check only sub-locations used at till; use break bulk to restock them.</small>
+                            </div>
+                        </div>
+                        <div class="mt-4">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-save me-2"></i>{% if location %}Update{% else %}Create{% endif %} Location
+                            </button>
+                            <a href="{% url 'location_list' %}" class="btn btn-secondary">Cancel</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        {% if location %}
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Stock at This Location</h5>
+                </div>
+                <div class="card-body">
+                    {% if stock_items %}
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Product</th>
+                                    <th class="text-end">Qty</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for stock in stock_items|slice:":10" %}
+                                <tr>
+                                    <td>{{ stock.product.name }}</td>
+                                    <td class="text-end">{{ stock.quantity|floatformat:2 }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% if stock_items|length > 10 %}
+                    <p class="text-muted small">Showing 10 of {{ stock_items|length }} items</p>
+                    {% endif %}
+                    {% else %}
+                    <p class="text-muted">No stock at this location</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,205 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}GRN List - Inventory Management System{% endblock %}
+
+{% block role_name %}stock{% endblock %}
+{% block role_display %}Stock Keeper{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #e65100;
+    --role-accent: #c8e6c9;
+    --role-primary-rgb: 230, 81, 0;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Stock Keeper{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_stock.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-file-invoice me-2"></i>Goods Receiving Notes (GRN)</h2>
+        <a href="{% url 'receiving_management' %}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Back to Receiving
+        </a>
+    </div>
+
+    <!-- Filters (GRN table) -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-3" id="grnFilterForm">
+                <div class="col-md-6">
+                    <label class="form-label">Search GRN / PO / Supplier</label>
+                    <input type="text" name="search" class="form-control" 
+                           value="{{ search }}" 
+                           placeholder="GRN number, PO number, or supplier...">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Status</label>
+                    <select name="status" class="form-select">
+                        <option value="">All Statuses</option>
+                        <option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>Pending</option>
+                        <option value="accepted" {% if status_filter == 'accepted' %}selected{% endif %}>Accepted</option>
+                        <option value="rejected" {% if status_filter == 'rejected' %}selected{% endif %}>Rejected</option>
+                        <option value="partial" {% if status_filter == 'partial' %}selected{% endif %}>Partially Accepted</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">&nbsp;</label>
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="fas fa-search me-2"></i>Filter
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- GRN Table with pagination -->
+    <div class="card mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">All GRNs ({{ grn_page_obj.paginator.count }})</h5>
+            {% if grn_page_obj.paginator.num_pages > 1 %}
+            <span class="text-muted small">Page {{ grn_page_obj.number }} of {{ grn_page_obj.paginator.num_pages }}</span>
+            {% endif %}
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>GRN Number</th>
+                            <th>PO Number</th>
+                            <th>Supplier</th>
+                            <th>Received Date</th>
+                            <th>Status</th>
+                            <th>Received By</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for grn in grn_page_obj %}
+                        <tr>
+                            <td><strong>{{ grn.grn_number }}</strong></td>
+                            <td>{{ grn.purchase_order.order_number }}</td>
+                            <td>{{ grn.purchase_order.supplier.name }}</td>
+                            <td>{{ grn.received_date|date:"M d, Y" }}</td>
+                            <td>
+                                <span class="badge bg-{% if grn.status == 'accepted' %}success{% elif grn.status == 'rejected' %}danger{% else %}warning{% endif %}">
+                                    {{ grn.get_status_display }}
+                                </span>
+                            </td>
+                            <td>{{ grn.received_by.get_full_name|default:grn.received_by.username }}</td>
+                            <td>
+                                <a href="{% url 'view_purchase_order' grn.purchase_order.id %}" class="btn btn-sm btn-outline-primary">
+                                    <i class="fas fa-eye"></i> View PO
+                                </a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="7" class="text-center text-muted py-4">
+                                <i class="fas fa-inbox fa-3x mb-3"></i>
+                                <p>No GRNs found.</p>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if grn_page_obj.paginator.num_pages > 1 %}
+            <nav class="mt-3">
+                <ul class="pagination pagination-sm justify-content-center">
+                    {% if grn_page_obj.has_previous %}
+                    <li class="page-item"><a class="page-link" href="?grn_page={{ grn_page_obj.previous_page_number }}{% if search %}&search={{ search|urlencode }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if receipt_search %}&receipt_search={{ receipt_search|urlencode }}{% endif %}{% if receipt_source %}&receipt_source={{ receipt_source }}{% endif %}&receipt_page={{ receipt_page_obj.number }}">Prev</a></li>
+                    {% endif %}
+                    <li class="page-item disabled"><span class="page-link">{{ grn_page_obj.number }} / {{ grn_page_obj.paginator.num_pages }}</span></li>
+                    {% if grn_page_obj.has_next %}
+                    <li class="page-item"><a class="page-link" href="?grn_page={{ grn_page_obj.next_page_number }}{% if search %}&search={{ search|urlencode }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if receipt_search %}&receipt_search={{ receipt_search|urlencode }}{% endif %}{% if receipt_source %}&receipt_source={{ receipt_source }}{% endif %}&receipt_page={{ receipt_page_obj.number }}">Next</a></li>
+                    {% endif %}
+                </ul>
+            </nav>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Receipt records (PO + Direct) – filter and pagination -->
+    <div class="card">
+        <div class="card-header">
+            <h5 class="mb-0">All receipt records (PO and direct)</h5>
+            <small class="d-block mt-1 text-muted">Product, PO, receipt number, date/time, qty ordered and received.</small>
+        </div>
+        <div class="card-body">
+            <form method="get" class="row g-3 mb-3">
+                <div class="col-md-6">
+                    <label class="form-label">Search receipt <small class="text-muted">(%like%)</small></label>
+                    <input type="text" name="receipt_search" class="form-control" value="{{ receipt_search }}" placeholder="Product name, SKU, receipt number, PO...">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Source</label>
+                    <select name="receipt_source" class="form-select">
+                        <option value="">All</option>
+                        <option value="PO" {% if receipt_source == 'PO' %}selected{% endif %}>PO only</option>
+                        <option value="Direct" {% if receipt_source == 'Direct' %}selected{% endif %}>Direct only</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">&nbsp;</label>
+                    <button type="submit" class="btn btn-outline-primary w-100"><i class="fas fa-filter me-1"></i>Filter</button>
+                </div>
+            </form>
+            <div class="table-responsive">
+                <table class="table table-hover table-sm">
+                    <thead>
+                        <tr>
+                            <th>Product</th>
+                            <th>Purchase order</th>
+                            <th>Receipt number</th>
+                            <th>Date received</th>
+                            <th>Time received</th>
+                            <th class="text-end">Qty ordered</th>
+                            <th class="text-end">Qty received</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in receipt_page_obj %}
+                        <tr>
+                            <td>{{ r.product.name }}</td>
+                            <td>{{ r.po_number }}</td>
+                            <td><code>{{ r.receipt_number }}</code></td>
+                            <td>{{ r.date_received|date:"M d, Y" }}</td>
+                            <td>{{ r.time_received|time:"H:i" }}</td>
+                            <td class="text-end">{% if r.qty_ordered is not None %}{{ r.qty_ordered|floatformat:2 }}{% else %}—{% endif %}</td>
+                            <td class="text-end">{{ r.qty_received|floatformat:2 }}</td>
+                            <td>{% if r.pending_approval %}<span class="badge bg-warning">Pending approval</span>{% else %}<span class="badge bg-success">Received</span>{% endif %}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="8" class="text-center text-muted">No receipt records yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if receipt_page_obj.paginator.num_pages > 1 %}
+            <nav class="mt-3">
+                <ul class="pagination pagination-sm justify-content-center">
+                    {% if receipt_page_obj.has_previous %}
+                    <li class="page-item"><a class="page-link" href="?receipt_page={{ receipt_page_obj.previous_page_number }}{% if search %}&search={{ search|urlencode }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if receipt_search %}&receipt_search={{ receipt_search|urlencode }}{% endif %}{% if receipt_source %}&receipt_source={{ receipt_source }}{% endif %}&grn_page={{ grn_page_obj.number }}">Prev</a></li>
+                    {% endif %}
+                    <li class="page-item disabled"><span class="page-link">{{ receipt_page_obj.number }} / {{ receipt_page_obj.paginator.num_pages }}</span></li>
+                    {% if receipt_page_obj.has_next %}
+                    <li class="page-item"><a class="page-link" href="?receipt_page={{ receipt_page_obj.next_page_number }}{% if search %}&search={{ search|urlencode }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if receipt_search %}&receipt_search={{ receipt_search|urlencode }}{% endif %}{% if receipt_source %}&receipt_source={{ receipt_source }}{% endif %}&grn_page={{ grn_page_obj.number }}">Next</a></li>
+                    {% endif %}
+                </ul>
+            </nav>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

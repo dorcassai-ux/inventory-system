@@ -1,0 +1,266 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Accounting Dashboard - Inventory Management System{% endblock %}
+
+{% block role_name %}accountant{% endblock %}
+{% block role_display %}Accountant{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #4a148c;
+    --role-accent: #a5f3fc;
+    --role-primary-rgb: 74, 20, 140;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Accountant{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'accounting/includes/accounting_sidebar_menu.html' %}
+{% endblock %}
+
+{% block alerts_list %}
+{% if vat_returns %}
+<div class="alert-item alert-urgent">
+    <div class="d-flex justify-content-between align-items-start">
+        <div>
+            <strong>Unfiled VAT Returns</strong>
+            <p class="mb-0 text-muted small">{{ vat_returns|length }} VAT return(s) not yet filed</p>
+        </div>
+        <a href="{% url 'vat_returns' %}" class="btn btn-sm btn-outline-dark">View</a>
+    </div>
+</div>
+{% endif %}
+{% if pending_expenses_count|default:0 > 0 %}
+<div class="alert-item alert-warning">
+    <div class="d-flex justify-content-between align-items-start">
+        <div>
+            <strong>Pending Expenses</strong>
+            <p class="mb-0 text-muted small">GH₵ {{ pending_expenses_amount|default:0|floatformat:2 }} awaiting approval</p>
+        </div>
+        <small class="text-muted">{{ pending_expenses_count }} item(s)</small>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="dashboard-card mb-4" style="background: linear-gradient(135deg, #4a148c 0%, #6a1b9a 100%); color: white;">
+        <h2 class="text-white mb-2">Welcome, {{ user.get_full_name|default:user.username }}!</h2>
+        <p class="text-white-50 mb-0">Accounting Dashboard</p>
+    </div>
+
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <div class="dashboard-card">
+                <div class="dashboard-card-header">
+                    <h5 class="dashboard-card-title mb-0">Quick Actions</h5>
+                </div>
+                <div class="row g-3">
+                    <div class="col-md-3 col-sm-6">
+                        <a href="{% url 'revenue_list' %}" class="btn btn-primary w-100 py-3">
+                            <i class="fas fa-coins me-2"></i>Revenue
+                        </a>
+                    </div>
+                    <div class="col-md-3 col-sm-6">
+                        <a href="{% url 'expense_add' %}" class="btn btn-success w-100 py-3">
+                            <i class="fas fa-plus me-2"></i>Record Expense
+                        </a>
+                    </div>
+                    <div class="col-md-3 col-sm-6">
+                        <a href="{% url 'tax_management' %}" class="btn btn-info w-100 py-3">
+                            <i class="fas fa-calculator me-2"></i>Calculate Tax
+                        </a>
+                    </div>
+                    <div class="col-md-3 col-sm-6">
+                        <a href="{% url 'accounting_reports' %}" class="btn btn-secondary w-100 py-3">
+                            <i class="fas fa-file-export me-2"></i>Reports
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="stat-card" style="--role-primary: #4a148c;">
+                <div class="stat-card-icon" style="background: rgba(74, 20, 140, 0.1); color: #4a148c;">
+                    <i class="fas fa-arrow-up"></i>
+                </div>
+                <div class="stat-card-value">GH₵ {{ total_revenue|floatformat:2 }}</div>
+                <div class="stat-card-label">Revenue (this month)</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card" style="--role-primary: #4a148c;">
+                <div class="stat-card-icon" style="background: rgba(74, 20, 140, 0.1); color: #4a148c;">
+                    <i class="fas fa-arrow-down"></i>
+                </div>
+                <div class="stat-card-value">GH₵ {{ total_expenses|floatformat:2 }}</div>
+                <div class="stat-card-label">Expenses (this month)</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card" style="--role-primary: #4a148c;">
+                <div class="stat-card-icon" style="background: rgba(74, 20, 140, 0.1); color: #4a148c;">
+                    <i class="fas fa-chart-line"></i>
+                </div>
+                <div class="stat-card-value">GH₵ {{ profit|floatformat:2 }}</div>
+                <div class="stat-card-label">Profit</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card" style="--role-primary: #4a148c;">
+                <div class="stat-card-icon" style="background: rgba(74, 20, 140, 0.1); color: #4a148c;">
+                    <i class="fas fa-file-invoice-dollar"></i>
+                </div>
+                <div class="stat-card-value">GH₵ {{ total_receivables|floatformat:2 }}</div>
+                <div class="stat-card-label">Outstanding Receivables</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <div class="dashboard-card">
+                <div class="dashboard-card-header">
+                    <h5 class="dashboard-card-title mb-0">Revenue vs Expenses (last 6 months)</h5>
+                </div>
+                <div style="height: 280px;">
+                    <canvas id="revenueExpenseChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="dashboard-card">
+                <div class="dashboard-card-header">
+                    <h5 class="dashboard-card-title mb-0">Expenses by Category (this month)</h5>
+                </div>
+                <div style="height: 280px;">
+                    <canvas id="expenseCategoryChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <div class="dashboard-card">
+                <div class="dashboard-card-header d-flex justify-content-between align-items-center">
+                    <h5 class="dashboard-card-title mb-0">Recent Expenses</h5>
+                    <a href="{% url 'expense_list' %}" class="btn btn-sm btn-outline-primary">View all</a>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover table-sm">
+                        <thead><tr><th>Date</th><th>Category</th><th class="text-end">Amount</th></tr></thead>
+                        <tbody>
+                            {% for e in recent_expenses %}
+                            <tr>
+                                <td>{{ e.expense_date|date:"M d, Y" }}</td>
+                                <td>{{ e.category.name }}</td>
+                                <td class="text-end">GH₵ {{ e.amount|floatformat:2 }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="3" class="text-center text-muted">No recent expenses</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="dashboard-card">
+                <div class="dashboard-card-header d-flex justify-content-between align-items-center">
+                    <h5 class="dashboard-card-title mb-0">Pending VAT Returns</h5>
+                    <a href="{% url 'vat_returns' %}" class="btn btn-sm btn-outline-primary">View all</a>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover table-sm">
+                        <thead><tr><th>Period</th><th class="text-end">Net VAT</th><th></th></tr></thead>
+                        <tbody>
+                            {% for v in vat_returns %}
+                            <tr>
+                                <td>{{ v.period_start|date:"M d" }} - {{ v.period_end|date:"M d, Y" }}</td>
+                                <td class="text-end">GH₵ {{ v.net_vat|floatformat:2 }}</td>
+                                <td><a href="{% url 'view_vat_return' v.id %}" class="btn btn-sm btn-outline-primary">View</a></td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="3" class="text-center text-muted">No pending VAT returns</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <div class="dashboard-card">
+                <div class="dashboard-card-header d-flex justify-content-between align-items-center">
+                    <h5 class="dashboard-card-title mb-0">Recent Sales</h5>
+                    <a href="{% url 'revenue_list' %}" class="btn btn-sm btn-outline-primary">Revenue</a>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover table-sm">
+                        <thead><tr><th>Date</th><th>Invoice</th><th class="text-end">Amount</th></tr></thead>
+                        <tbody>
+                            {% for s in recent_sales_accountant %}
+                            <tr>
+                                <td>{{ s.sale_date|date:"M d, H:i" }}</td>
+                                <td>{{ s.invoice_number }}</td>
+                                <td class="text-end">GH₵{{ s.total_amount|floatformat:2 }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="3" class="text-center text-muted">No recent sales</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+(function() {
+    var chartLabels = {{ chart_labels|default:"[]"|safe }};
+    var chartRevenue = {{ chart_revenue|default:"[]"|safe }};
+    var chartExpenses = {{ chart_expenses|default:"[]"|safe }};
+    var catLabels = {{ chart_cat_labels|default:"[]"|safe }};
+    var catValues = {{ chart_cat_values|default:"[]"|safe }};
+
+    if (document.getElementById('revenueExpenseChart') && chartLabels.length) {
+        new Chart(document.getElementById('revenueExpenseChart'), {
+            type: 'bar',
+            data: {
+                labels: chartLabels,
+                datasets: [
+                    { label: 'Revenue (GH₵)', data: chartRevenue, backgroundColor: 'rgba(74, 20, 140, 0.8)' },
+                    { label: 'Expenses (GH₵)', data: chartExpenses, backgroundColor: 'rgba(165, 243, 252, 0.8)' }
+                ]
+            },
+            options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+        });
+    }
+    if (document.getElementById('expenseCategoryChart') && catLabels.length) {
+        new Chart(document.getElementById('expenseCategoryChart'), {
+            type: 'pie',
+            data: {
+                labels: catLabels,
+                datasets: [{ data: catValues, backgroundColor: ['#4a148c','#6a1b9a','#7b1fa2','#8e24aa','#a5f3fc','#ce93d8','#e1bee7','#f3e5f5'] }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right' } } }
+        });
+    }
+})();
+</script>
+{% endblock %}

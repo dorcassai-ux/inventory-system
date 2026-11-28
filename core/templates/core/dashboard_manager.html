@@ -1,0 +1,337 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Store Manager Dashboard - Inventory Management System{% endblock %}
+
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Manager{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #1b5e20;
+    --role-accent: #4dd0e1;
+    --role-primary-rgb: 27, 94, 32;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Store Manager{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block alerts_list %}
+{% if pending_credits and pending_credits > 0 %}
+<div class="alert-item alert-warning">
+    <div class="d-flex justify-content-between align-items-start">
+        <div>
+            <strong>Pending Credit Applications</strong>
+            <p class="mb-0 text-muted small">{{ pending_credits }} credit request(s) awaiting approval</p>
+        </div>
+        <a href="{% url 'credit_approvals' %}" class="btn btn-sm btn-outline-dark">Review</a>
+    </div>
+</div>
+{% endif %}
+{% if low_stock_items and low_stock_items > 0 %}
+<div class="alert-item alert-urgent">
+    <div class="d-flex justify-content-between align-items-start">
+        <div>
+            <strong>Low Stock</strong>
+            <p class="mb-0 text-muted small">{{ low_stock_items }} item(s) below minimum level</p>
+        </div>
+        <a href="{% url 'manager_low_stock' %}" class="btn btn-sm btn-outline-dark">View</a>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Welcome Card -->
+    <div class="dashboard-card mb-4" style="background: linear-gradient(135deg, #1b5e20 0%, #2e7d32 100%); color: white;">
+        <h2 class="text-white mb-2">Welcome, {{ user.get_full_name|default:user.username }}!</h2>
+        <p class="text-white-50 mb-0">Store Manager Dashboard</p>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <div class="dashboard-card">
+                <div class="dashboard-card-header">
+                    <h5 class="dashboard-card-title mb-0">Quick Actions</h5>
+                </div>
+                <div class="row g-3">
+                    <div class="col-md-3 col-sm-6">
+                        <a href="{% url 'credit_approvals' %}" class="btn btn-success w-100 py-3">
+                            <i class="fas fa-check-circle me-2"></i>Approve Credit
+                        </a>
+                    </div>
+                    <div class="col-md-3 col-sm-6">
+                        <a href="{% url 'manager_create_purchase_order' %}" class="btn btn-primary w-100 py-3">
+                            <i class="fas fa-shopping-cart me-2"></i>Create Purchase Order
+                        </a>
+                    </div>
+                    <div class="col-md-3 col-sm-6">
+                        <a href="{% url 'manager_low_stock' %}" class="btn btn-info w-100 py-3">
+                            <i class="fas fa-exclamation-triangle me-2"></i>Low Stock
+                        </a>
+                    </div>
+                    <div class="col-md-3 col-sm-6">
+                        <a href="{% url 'reports_index' %}" class="btn btn-secondary w-100 py-3">
+                            <i class="fas fa-file-alt me-2"></i>Reports Builder
+                        </a>
+                    </div>
+                    <div class="col-md-3 col-sm-6">
+                        <a href="{% url 'cash_monitoring' %}" class="btn btn-success w-100 py-3">
+                            <i class="fas fa-money-bill-wave me-2"></i>Cash Monitoring
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cash drawers summary (same data as sales/accountant) -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="dashboard-card">
+                <div class="dashboard-card-header d-flex justify-content-between align-items-center">
+                    <h5 class="dashboard-card-title mb-0">Cash Drawers</h5>
+                    <a href="{% url 'cash_monitoring' %}" class="btn btn-sm btn-outline-primary">View all &amp; monitor</a>
+                </div>
+                <div class="card-body">
+                    <p class="mb-2">Open drawers: <strong>{{ open_drawers_count|default:0 }}</strong> &nbsp;|&nbsp; Total expected: <strong>GH₵{{ open_drawers_total_expected|default:0|floatformat:2 }}</strong> &nbsp;|&nbsp; Session cash sales: <strong>GH₵{{ open_drawers_total_cash_sales|default:0|floatformat:2 }}</strong></p>
+                    {% if open_drawers %}
+                    <ul class="mb-0 small text-muted">
+                        {% for d in open_drawers %}
+                        <li>{{ d.user.get_full_name|default:d.user.username }} — Expected: GH₵{{ d.expected_balance|floatformat:2 }}, Cash sales: GH₵{{ d.total_cash_sales|floatformat:2 }}</li>
+                        {% endfor %}
+                    </ul>
+                    {% else %}
+                    <p class="mb-0 text-muted small">No open drawers. Data here matches Sales and Cash Monitoring.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="stat-card" style="--role-primary: #1b5e20;">
+                <div class="stat-card-icon" style="background: rgba(27, 94, 32, 0.1); color: #1b5e20;">
+                    <i class="fas fa-dollar-sign"></i>
+                </div>
+                <div class="stat-card-value">GH₵{{ total_sales|default:0|floatformat:2 }}</div>
+                <div class="stat-card-label">Total Sales (Month)</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card" style="--role-primary: #1b5e20;">
+                <div class="stat-card-icon" style="background: rgba(27, 94, 32, 0.1); color: #1b5e20;">
+                    <i class="fas fa-chart-line"></i>
+                </div>
+                <div class="stat-card-value">{{ target_achievement|default:0|floatformat:1 }}%</div>
+                <div class="stat-card-label">Target Achievement</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card" style="--role-primary: #1b5e20;">
+                <div class="stat-card-icon" style="background: rgba(27, 94, 32, 0.1); color: #1b5e20;">
+                    <i class="fas fa-exclamation-triangle"></i>
+                </div>
+                <div class="stat-card-value">{{ low_stock_items|default:0 }}</div>
+                <div class="stat-card-label">Low Stock Items</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card" style="--role-primary: #1b5e20;">
+                <div class="stat-card-icon" style="background: rgba(27, 94, 32, 0.1); color: #1b5e20;">
+                    <i class="fas fa-credit-card"></i>
+                </div>
+                <div class="stat-card-value">{{ pending_credits|default:0 }}</div>
+                <div class="stat-card-label">Pending Credits</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sales Chart -->
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <div class="dashboard-card">
+                <div class="dashboard-card-header">
+                    <h5 class="dashboard-card-title mb-0">Sales</h5>
+                    <div class="btn-group btn-group-sm" role="group" id="chartPeriodBtns">
+                        <button type="button" class="btn btn-primary" data-period="month" aria-pressed="true">Month</button>
+                        <button type="button" class="btn btn-outline-secondary" data-period="week" aria-pressed="false">Week</button>
+                        <button type="button" class="btn btn-outline-secondary" data-period="quarter" aria-pressed="false">Quarter</button>
+                    </div>
+                </div>
+                <div style="height: 300px;">
+                    <canvas id="salesChart"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="dashboard-card">
+                <div class="dashboard-card-header">
+                    <h5 class="dashboard-card-title mb-0">Top 10 Products</h5>
+                </div>
+                <div class="list-group list-group-flush">
+                    {% for item in top_products %}
+                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <div>
+                            <strong>{{ item.product__name|default:"—" }}</strong>
+                            <small class="d-block text-muted">GH₵{{ item.revenue|floatformat:2 }} revenue</small>
+                        </div>
+                        <span class="badge bg-success rounded-pill">{{ item.qty }} sold</span>
+                    </div>
+                    {% empty %}
+                    <div class="list-group-item text-muted text-center">No sales this month</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Credit Approval Queue (real data) -->
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <div class="dashboard-card">
+                <div class="dashboard-card-header d-flex justify-content-between align-items-center">
+                    <h5 class="dashboard-card-title mb-0">Credit Approval Queue</h5>
+                    <a href="{% url 'credit_approvals' %}" class="btn btn-sm btn-primary">View all</a>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Customer</th>
+                                    <th>Amount</th>
+                                    <th>Request Date</th>
+                                    <th>Current Limit</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for credit in pending_credits_list %}
+                                <tr>
+                                    <td>{{ credit.customer.name }}</td>
+                                    <td>GH₵{{ credit.requested_amount|floatformat:2 }}</td>
+                                    <td>{{ credit.created_at|date:"Y-m-d" }}</td>
+                                    <td>GH₵{{ credit.customer.credit_limit|floatformat:2 }}</td>
+                                    <td><span class="badge bg-warning">Pending</span></td>
+                                    <td>
+                                        <a href="{% url 'approve_credit' credit.id %}" class="btn btn-sm btn-success" title="Review">
+                                            <i class="fas fa-check me-1"></i>Review
+                                        </a>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr><td colspan="6" class="text-center text-muted">No pending credit applications.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="mb-0 small text-muted">Pending: {{ pending_credits }} | Approved: {{ approved_credits_count }} | Rejected: {{ rejected_credits_count }}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent sales (same data as sales module) -->
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <div class="dashboard-card">
+                <div class="dashboard-card-header d-flex justify-content-between align-items-center">
+                    <h5 class="dashboard-card-title mb-0">Recent Sales</h5>
+                    <a href="{% url 'cash_monitoring' %}" class="btn btn-sm btn-outline-primary">Cash Monitoring</a>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover table-sm">
+                            <thead><tr><th>Date</th><th>Invoice</th><th>Customer</th><th class="text-end">Amount</th><th>Cashier</th></tr></thead>
+                            <tbody>
+                                {% for s in recent_sales_manager %}
+                                <tr>
+                                    <td>{{ s.sale_date|date:"M d, Y H:i" }}</td>
+                                    <td>{{ s.invoice_number }}</td>
+                                    <td>{{ s.customer.name|default:"—" }}</td>
+                                    <td class="text-end">GH₵{{ s.total_amount|floatformat:2 }}</td>
+                                    <td>{{ s.created_by.get_full_name|default:s.created_by.username }}</td>
+                                </tr>
+                                {% empty %}
+                                <tr><td colspan="5" class="text-center text-muted">No recent sales</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function() {
+    // Chart period data from database (|safe so JSON is valid in script)
+    var chartData = {
+        month:   { labels: {{ chart_month_labels_json|default:"[]"|safe }},   data: {{ chart_month_sales_json|default:"[0,0,0,0,0,0]"|safe }} },
+        week:    { labels: {{ chart_week_labels_json|default:"[]"|safe }},   data: {{ chart_week_sales_json|default:"[0,0,0,0]"|safe }} },
+        quarter: { labels: {{ chart_quarter_labels_json|default:"[]"|safe }}, data: {{ chart_quarter_sales_json|default:"[0,0,0,0]"|safe }} }
+    };
+    var salesCtx = document.getElementById('salesChart');
+    if (!salesCtx) return;
+    var salesChart = new Chart(salesCtx, {
+        type: 'line',
+        data: {
+            labels: Array.isArray(chartData.month.labels) ? chartData.month.labels : [],
+            datasets: [{
+                label: 'Sales (GH₵)',
+                data: Array.isArray(chartData.month.data) ? chartData.month.data : (chartData.month.data || []),
+                borderColor: '#1b5e20',
+                backgroundColor: 'rgba(27, 94, 32, 0.1)',
+                tension: 0.4,
+                fill: true
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'top' } },
+            scales: { y: { beginAtZero: true } }
+        }
+    });
+    // Period buttons: switch chart to Month / Week / Quarter (data from database)
+    var btns = document.getElementById('chartPeriodBtns');
+    if (btns) {
+        btns.addEventListener('click', function(e) {
+            var btn = e.target.closest('button[data-period]');
+            if (!btn) return;
+            var period = btn.getAttribute('data-period');
+            var pd = chartData[period];
+            if (!pd || (!pd.labels && !pd.data)) return;
+            var labels = Array.isArray(pd.labels) ? pd.labels : (typeof pd.labels === 'string' ? JSON.parse(pd.labels) : []);
+            var data = Array.isArray(pd.data) ? pd.data : (typeof pd.data === 'string' ? JSON.parse(pd.data) : []);
+            salesChart.data.labels = labels;
+            salesChart.data.datasets[0].data = data;
+            salesChart.data.datasets[0].label = 'Sales (GH₵) – ' + (period === 'month' ? 'Month' : period === 'week' ? 'Week' : 'Quarter');
+            salesChart.update();
+            btns.querySelectorAll('button[data-period]').forEach(function(b) {
+                b.classList.remove('active', 'btn-primary');
+                b.classList.add('btn-outline-secondary');
+                b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+            });
+            btn.classList.remove('btn-outline-secondary');
+            btn.classList.add('active', 'btn-primary');
+        });
+    }
+})();
+</script>
+{% endblock %}

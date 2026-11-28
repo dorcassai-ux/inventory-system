@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block title %}Receipt {{ reference_id }}{% endblock %}
+{% block content %}
+<div class="container py-4" id="receiptPrint">
+    <div class="d-flex justify-content-between no-print mb-3">
+        <h2>Goods receipt</h2>
+        <button type="button" class="btn btn-outline-secondary" onclick="window.print()">Print</button>
+    </div>
+    <p><strong>Receipt #:</strong> {{ reference_id }}<br><strong>Printed:</strong> {{ printed_at|date:"M d, Y H:i" }}</p>
+    <table class="table table-bordered"><thead><tr><th>Product</th><th>Qty</th><th>Cost</th><th>Supplier</th></tr></thead>
+        <tbody>{% for line in lines %}<tr>
+            <td>{{ line.product.name }}</td><td>{{ line.quantity }}</td><td>GH₵ {{ line.cost_price }}</td><td>{{ line.supplier.name|default:"—" }}</td>
+        </tr>{% endfor %}</tbody>
+    </table>
+</div>
+<style>@media print { .no-print { display: none !important; } }</style>
+{% endblock %}

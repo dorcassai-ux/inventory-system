@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profile - Inventory Management System</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #f5f5f5;
+        }
+        
+        .header {
+            background: white;
+            padding: 20px 30px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .header h1 {
+            color: #333;
+            font-size: 24px;
+        }
+        
+        .nav-links {
+            display: flex;
+            gap: 15px;
+        }
+        
+        .nav-links a {
+            color: #667eea;
+            text-decoration: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            transition: background 0.2s;
+        }
+        
+        .nav-links a:hover {
+            background: #f0f0f0;
+        }
+        
+        .container {
+            max-width: 800px;
+            margin: 30px auto;
+            padding: 0 30px;
+        }
+        
+        .profile-card {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        .profile-card h2 {
+            color: #333;
+            margin-bottom: 25px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+        
+        .profile-info {
+            display: grid;
+            gap: 20px;
+        }
+        
+        .info-row {
+            display: flex;
+            padding: 15px 0;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        
+        .info-row:last-child {
+            border-bottom: none;
+        }
+        
+        .info-label {
+            font-weight: 600;
+            color: #666;
+            width: 150px;
+        }
+        
+        .info-value {
+            color: #333;
+            flex: 1;
+        }
+        
+        .badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        
+        .badge-admin {
+            background: #fee;
+            color: #c33;
+        }
+        
+        .badge-manager {
+            background: #eef;
+            color: #33c;
+        }
+        
+        .badge-staff {
+            background: #efe;
+            color: #3c3;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>User Profile</h1>
+        <div class="nav-links">
+            <a href="{% if profile.has_shop_backoffice %}{% url 'manager_module_home' %}{% else %}{% url 'dashboard' %}{% endif %}">Dashboard</a>
+            <form method="post" action="{% url 'logout' %}" style="display:inline;">
+                {% csrf_token %}
+                <button type="submit" style="background:none;border:none;color:#0d6efd;text-decoration:underline;cursor:pointer;padding:0;">Logout</button>
+            </form>
+        </div>
+    </div>
+    
+    <div class="container">
+        <div class="profile-card">
+            <h2>Profile Information</h2>
+            <div class="profile-info">
+                <div class="info-row">
+                    <span class="info-label">Username:</span>
+                    <span class="info-value">{{ profile.user.username }}</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Email:</span>
+                    <span class="info-value">{{ profile.user.email|default:"Not provided" }}</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Full Name:</span>
+                    <span class="info-value">{{ profile.user.get_full_name|default:"Not provided" }}</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Role:</span>
+                    <span class="info-value">
+                        <span class="badge {% if profile.is_admin %}badge-admin{% elif profile.is_manager %}badge-manager{% else %}badge-staff{% endif %}">
+                            {{ profile.get_role_display }}
+                        </span>
+                    </span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Phone:</span>
+                    <span class="info-value">{{ profile.phone|default:"Not provided" }}</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Can Approve Credit:</span>
+                    <span class="info-value">{{ profile.can_approve_credit|yesno:"Yes,No" }}</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Can Manage Users:</span>
+                    <span class="info-value">{{ profile.can_manage_users|yesno:"Yes,No" }}</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Can View Reports:</span>
+                    <span class="info-value">{{ profile.can_view_reports|yesno:"Yes,No" }}</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Can Manage Inventory:</span>
+                    <span class="info-value">{{ profile.can_manage_inventory|yesno:"Yes,No" }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

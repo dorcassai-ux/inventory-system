@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Returned Goods - Manager - Inventory Management System{% endblock %}
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Manager{% endblock %}
+{% block role_styles %}
+<style>:root { --role-primary: #1b5e20; --role-accent: #4dd0e1; }</style>
+{% endblock %}
+{% block sidebar_title %}Store Manager{% endblock %}
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-undo me-2"></i>Returned Goods</h2>
+        <a href="{% url 'manager_index' %}" class="btn btn-outline-secondary">Dashboard</a>
+    </div>
+    <p class="text-muted">Approve or reject pending returns. Approved returns can be processed in Sales (refund &amp; inventory restock); rejected returns stay in sales as rejected. This affects inventory, stocks, revenue and P&amp;L.</p>
+
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-3 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label">Invoice #</label>
+                    <input type="text" name="invoice_number" class="form-control" placeholder="Search invoice..." value="{{ invoice_search|default:'' }}">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Status</label>
+                    <select name="status" class="form-select">
+                        <option value="">All</option>
+                        <option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>Pending</option>
+                        <option value="approved" {% if status_filter == 'approved' %}selected{% endif %}>Approved</option>
+                        <option value="rejected" {% if status_filter == 'rejected' %}selected{% endif %}>Rejected</option>
+                        <option value="processed" {% if status_filter == 'processed' %}selected{% endif %}>Processed</option>
+                        <option value="refunded" {% if status_filter == 'refunded' %}selected{% endif %}>Refunded</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-outline-primary"><i class="fas fa-filter me-1"></i>Filter</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Return #</th>
+                        <th>Date</th>
+                        <th>Sale / Invoice</th>
+                        <th>Customer</th>
+                        <th>Reason</th>
+                        <th>Refund (GH₵)</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in returns %}
+                    <tr>
+                        <td><strong>{{ r.return_number }}</strong></td>
+                        <td>{{ r.created_at|date:"Y-m-d H:i" }}</td>
+                        <td>#{{ r.sale.id }} {{ r.sale.invoice_number|default:"" }}</td>
+                        <td>{{ r.customer.name|default:"—" }}</td>
+                        <td>{{ r.primary_reason }}{% if r.notes %} — {{ r.notes|truncatewords:8 }}{% endif %}</td>
+                        <td>GH₵ {{ r.refund_amount|floatformat:2 }}</td>
+                        <td>
+                            <span class="badge {% if r.status == 'approved' %}bg-success{% elif r.status == 'pending' %}bg-warning{% elif r.status == 'rejected' %}bg-danger{% else %}bg-secondary{% endif %}">{{ r.status }}</span>
+                        </td>
+                        <td>
+                            {% if r.status == 'pending' %}
+                            <a href="{% url 'return_authorize' r.id %}" class="btn btn-sm btn-success me-1"><i class="fas fa-check"></i> Approve</a>
+                            <a href="{% url 'return_authorize' r.id %}" class="btn btn-sm btn-danger"><i class="fas fa-times"></i> Reject</a>
+                            {% else %}
+                            <a href="{% url 'return_authorize' r.id %}" class="btn btn-sm btn-outline-secondary">View</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="8" class="text-center text-muted">No returns found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if returns.has_other_pages %}
+        <div class="card-footer d-flex justify-content-between align-items-center">
+            <span class="text-muted">Page {{ returns.number }} of {{ returns.paginator.num_pages }}</span>
+            <ul class="pagination pagination-sm mb-0">
+                {% if returns.has_previous %}<li class="page-item"><a class="page-link" href="?page={{ returns.previous_page_number }}{% if invoice_search %}&invoice_number={{ invoice_search|urlencode }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}">Previous</a></li>{% endif %}
+                {% if returns.has_next %}<li class="page-item"><a class="page-link" href="?page={{ returns.next_page_number }}{% if invoice_search %}&invoice_number={{ invoice_search|urlencode }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}">Next</a></li>{% endif %}
+            </ul>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

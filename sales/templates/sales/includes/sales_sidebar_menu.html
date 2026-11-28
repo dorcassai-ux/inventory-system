@@ -1,0 +1,44 @@
+<li>
+    <a href="{% url 'dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
+        <i class="fas fa-home"></i>
+        <span>Dashboard</span>
+    </a>
+</li>
+<li>
+    <a href="{% url 'pos' %}" class="{% if request.resolver_match.url_name == 'pos' %}active{% endif %}">
+        <i class="fas fa-cash-register"></i>
+        <span>POS</span>
+    </a>
+</li>
+<li>
+    <a href="{% url 'customers' %}" class="{% if request.resolver_match.url_name == 'customers' or request.resolver_match.url_name == 'create_customer' or request.resolver_match.url_name == 'process_payment' %}active{% endif %}">
+        <i class="fas fa-users"></i>
+        <span>Customers</span>
+    </a>
+</li>
+<li>
+    <a href="{% url 'invoices' %}" class="{% if request.resolver_match.url_name == 'invoices' or request.resolver_match.url_name == 'view_invoice' %}active{% endif %}">
+        <i class="fas fa-file-invoice"></i>
+        <span>Invoices</span>
+    </a>
+</li>
+<li>
+    <a href="{% url 'returns' %}" class="{% if 'return' in request.resolver_match.url_name %}active{% endif %}">
+        <i class="fas fa-undo"></i>
+        <span>Returns</span>
+    </a>
+</li>
+<li>
+    <a href="{% url 'drawer_status' %}" class="{% if 'drawer' in request.resolver_match.url_name or request.resolver_match.url_name == 'open_drawer' or request.resolver_match.url_name == 'close_drawer' or request.resolver_match.url_name == 'cash_drop' or request.resolver_match.url_name == 'paid_out' %}active{% endif %}">
+        <i class="fas fa-money-bill-alt"></i>
+        <span>Cash Drawer</span>
+    </a>
+</li>
+{% if not mini_shop_mode %}
+<li>
+    <a href="{% url 'loyalty' %}" class="{% if request.resolver_match.url_name == 'loyalty' %}active{% endif %}">
+        <i class="fas fa-gift"></i>
+        <span>Loyalty</span>
+    </a>
+</li>
+{% endif %}

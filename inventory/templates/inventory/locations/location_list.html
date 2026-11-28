@@ -1,0 +1,177 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Location Management - Inventory Management System{% endblock %}
+
+{% block role_name %}stock{% endblock %}
+{% block role_display %}Stock Keeper{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #e65100;
+    --role-accent: #c8e6c9;
+    --role-primary-rgb: 230, 81, 0;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Stock Keeper{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_stock.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-map-marker-alt me-2"></i>Location Management</h2>
+        {% if can_edit %}
+        <a href="{% url 'location_create' %}" class="btn btn-primary">
+            <i class="fas fa-plus me-2"></i>Add Warehouse / Shelf
+        </a>
+        {% endif %}
+    </div>
+
+    <div class="alert alert-info mb-4">
+        <strong><i class="fas fa-info-circle me-2"></i>Warehouse vs Location:</strong>
+        A <strong>Warehouse</strong> (e.g. Main) is only a parent group; stock is held in <strong>Locations</strong> under it.
+        <strong>Storage</strong> types (Dry Storage, Cold Storage, etc.) are used for <em>receiving</em> stock (GRN, Direct Receive).
+        <strong>Selling</strong> locations (Shop Floor, Shelf; with “Selling” = Yes) are used at <em>POS</em>—stock is deducted from these at checkout.
+    </div>
+
+    <!-- Filters -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label">Location Type</label>
+                    <select name="type" class="form-select">
+                        <option value="">All Types</option>
+                        <option value="warehouse" {% if location_type == 'warehouse' %}selected{% endif %}>Warehouse</option>
+                        <option value="shop_floor" {% if location_type == 'shop_floor' %}selected{% endif %}>Shop Floor / Shelf</option>
+                        <option value="cold_storage" {% if location_type == 'cold_storage' %}selected{% endif %}>Cold Storage</option>
+                        <option value="frozen" {% if location_type == 'frozen' %}selected{% endif %}>Frozen</option>
+                        <option value="dry_storage" {% if location_type == 'dry_storage' %}selected{% endif %}>Dry Storage</option>
+                        <option value="other" {% if location_type == 'other' %}selected{% endif %}>Other</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Search</label>
+                    <input type="text" name="search" class="form-control" placeholder="Name, code, description" value="{{ search }}">
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary me-2">
+                        <i class="fas fa-filter me-1"></i>Filter
+                    </button>
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <a href="{% url 'location_list' %}" class="btn btn-outline-secondary">
+                        <i class="fas fa-redo me-1"></i>Reset
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Locations Table -->
+    <div class="card">
+        <div class="card-header bg-light d-flex justify-content-between align-items-center">
+            <h5 class="mb-0"><i class="fas fa-list me-2"></i>Locations ({{ page_obj.paginator.count }} total)</h5>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Code</th>
+                            <th>Name</th>
+                            <th>Type</th>
+                            <th>Description</th>
+                            <th>Capacity</th>
+                            <th>Selling</th>
+                            <th>Status</th>
+                            {% if can_edit %}<th>Actions</th>{% endif %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for location in locations %}
+                        <tr>
+                            <td><code>{{ location.location_code }}</code></td>
+                            <td><strong>{{ location.name }}</strong></td>
+                            <td>
+                                <span class="badge bg-{% if location.location_type == 'warehouse' %}primary{% elif location.location_type == 'shop_floor' %}info{% else %}secondary{% endif %}">
+                                    {{ location.get_location_type_display }}
+                                </span>
+                            </td>
+                            <td><small class="text-muted">{{ location.description|truncatewords:12|default:"—" }}</small></td>
+                            <td>{{ location.capacity_limit|floatformat:0|default:"—" }}</td>
+                            <td>
+                                {% if location.is_selling %}
+                                <span class="badge bg-info" title="POS deducts stock from this location">Yes</span>
+                                {% else %}
+                                <span class="badge bg-secondary">No</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if location.is_active %}
+                                <span class="badge bg-success">Active</span>
+                                {% else %}
+                                <span class="badge bg-secondary">Inactive</span>
+                                {% endif %}
+                            </td>
+                            {% if can_edit %}
+                            <td>
+                                <a href="{% url 'location_detail' location.id %}" class="btn btn-sm btn-outline-info">
+                                    <i class="fas fa-eye"></i>
+                                </a>
+                                <a href="{% url 'location_history' location.id %}" class="btn btn-sm btn-outline-dark" title="Movement history">
+                                    <i class="fas fa-history"></i>
+                                </a>
+                                <a href="{% url 'location_edit' location.id %}" class="btn btn-sm btn-outline-primary">
+                                    <i class="fas fa-edit"></i>
+                                </a>
+                            </td>
+                            {% endif %}
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="{% if can_edit %}8{% else %}7{% endif %}" class="text-center text-muted py-4">
+                                <i class="fas fa-map-marker-alt fa-2x mb-2 d-block"></i>
+                                No locations found. {% if can_edit %}<a href="{% url 'location_create' %}">Add your first location (warehouse or shelf)</a>{% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <!-- Pagination -->
+            {% if page_obj.has_other_pages %}
+            <nav aria-label="Locations pagination" class="p-3 border-top">
+                <ul class="pagination justify-content-center mb-0">
+                    {% if page_obj.has_previous %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page=1{% if location_type %}&type={{ location_type }}{% endif %}{% if search %}&search={{ search }}{% endif %}">First</a>
+                    </li>
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if location_type %}&type={{ location_type }}{% endif %}{% if search %}&search={{ search }}{% endif %}">Previous</a>
+                    </li>
+                    {% endif %}
+                    <li class="page-item active">
+                        <span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+                    </li>
+                    {% if page_obj.has_next %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if location_type %}&type={{ location_type }}{% endif %}{% if search %}&search={{ search }}{% endif %}">Next</a>
+                    </li>
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}{% if location_type %}&type={{ location_type }}{% endif %}{% if search %}&search={{ search }}{% endif %}">Last</a>
+                    </li>
+                    {% endif %}
+                </ul>
+            </nav>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

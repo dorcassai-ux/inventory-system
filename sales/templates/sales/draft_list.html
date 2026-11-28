@@ -1,0 +1,77 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Saved Drafts - POS{% endblock %}
+{% block role_name %}sales{% endblock %}
+{% block role_display %}Salesperson{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="mb-0"><i class="fas fa-save me-2"></i>Saved Drafts</h2>
+        <a href="{% url 'pos' %}" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left me-1"></i>Back to POS
+        </a>
+    </div>
+
+    <div class="card">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>Draft ID</th>
+                            <th>Customer Type</th>
+                            <th>Items</th>
+                            <th>Total</th>
+                            <th>Saved</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for d in drafts %}
+                        <tr>
+                            <td><code>{{ d.draft_id }}</code></td>
+                            <td>{{ d.customer_type|title }}</td>
+                            <td>{{ d.items_count }}</td>
+                            <td>GH₵ {{ d.total_amount|floatformat:2 }}</td>
+                            <td>{{ d.saved_at|date:"Y-m-d H:i" }}</td>
+                            <td>
+                                <a href="{% url 'resume_draft' d.draft_id %}" class="btn btn-sm btn-primary">Resume</a>
+                                <form method="post" action="{% url 'delete_draft' d.draft_id %}" class="d-inline">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-4">No saved drafts.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% if page_obj and page_obj.has_other_pages %}
+        <div class="card-footer">
+            <nav aria-label="Draft pages">
+                <ul class="pagination pagination-sm mb-0">
+                    {% if page_obj.has_previous %}
+                    <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}">Previous</a></li>
+                    {% endif %}
+                    {% for num in page_obj.paginator.page_range %}
+                    <li class="page-item {% if num == page_obj.number %}active{% endif %}">
+                        <a class="page-link" href="?page={{ num }}">{{ num }}</a>
+                    </li>
+                    {% endfor %}
+                    {% if page_obj.has_next %}
+                    <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}">Next</a></li>
+                    {% endif %}
+                </ul>
+            </nav>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ user_obj.username }} - User Profile - Inventory Management System{% endblock %}
+{% block role_name %}admin{% endblock %}
+{% block role_display %}Administrator{% endblock %}
+{% block role_styles %}
+<style>:root { --role-primary: #1a237e; --role-accent: #ffd700; }</style>
+{% endblock %}
+{% block sidebar_title %}System Admin{% endblock %}
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <h2><i class="fas fa-user me-2"></i>User Profile</h2>
+        <div>
+            <a href="{% url 'mm_user_management' %}" class="btn btn-outline-secondary me-1">Back to list</a>
+            <a href="{% url 'mm_edit_user' user_obj.id %}" class="btn btn-primary">Edit user</a>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-6">
+            <div class="card mb-4">
+                <div class="card-header"><strong>Account</strong></div>
+                <div class="card-body">
+                    <table class="table table-borderless table-sm mb-0">
+                        <tr><th class="text-muted" style="width: 40%;">Username</th><td>{{ user_obj.username }}</td></tr>
+                        <tr><th class="text-muted">Email</th><td>{{ user_obj.email|default:"—" }}</td></tr>
+                        <tr><th class="text-muted">First name</th><td>{{ user_obj.first_name|default:"—" }}</td></tr>
+                        <tr><th class="text-muted">Last name</th><td>{{ user_obj.last_name|default:"—" }}</td></tr>
+                        <tr><th class="text-muted">Role</th><td><span class="badge bg-primary">{{ target_profile.get_role_display }}</span></td></tr>
+                        <tr><th class="text-muted">Phone</th><td>{{ target_profile.phone|default:"—" }}</td></tr>
+                        <tr><th class="text-muted">Status</th><td>{% if user_obj.is_active %}<span class="badge bg-success">Active</span>{% else %}<span class="badge bg-danger">Inactive</span>{% endif %}</td></tr>
+                        <tr><th class="text-muted">Date joined</th><td>{{ user_obj.date_joined|date:"M d, Y H:i" }}</td></tr>
+                        <tr><th class="text-muted">Last login</th><td>{{ user_obj.last_login|date:"M d, Y H:i"|default:"Never" }}</td></tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card mb-4">
+                <div class="card-header"><strong>Permissions</strong></div>
+                <div class="card-body">
+                    <ul class="list-unstyled mb-0">
+                        <li><i class="fas fa-{% if target_profile.can_approve_credit %}check text-success{% else %}times text-muted{% endif %} me-2"></i>Can approve credit</li>
+                        <li><i class="fas fa-{% if target_profile.can_manage_users %}check text-success{% else %}times text-muted{% endif %} me-2"></i>Can manage users</li>
+                        <li><i class="fas fa-{% if target_profile.can_view_reports %}check text-success{% else %}times text-muted{% endif %} me-2"></i>Can view reports</li>
+                        <li><i class="fas fa-{% if target_profile.can_manage_inventory %}check text-success{% else %}times text-muted{% endif %} me-2"></i>Can manage inventory</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

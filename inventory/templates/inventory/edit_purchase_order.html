@@ -1,0 +1,180 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Edit Purchase Order - Inventory Management System{% endblock %}
+
+{% block role_name %}stock{% endblock %}
+{% block role_display %}Stock Keeper{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #e65100;
+    --role-accent: #c8e6c9;
+    --role-primary-rgb: 230, 81, 0;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Stock Keeper{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_stock.html' %}
+{% endblock %}
+
+{% block alerts_list %}
+<div class="alert-item alert-urgent">
+    <div class="d-flex justify-content-between align-items-start">
+        <div>
+            <strong>Critical Low Stock</strong>
+            <p class="mb-0 text-muted small">5 items below critical threshold</p>
+        </div>
+        <small class="text-muted">5 min ago</small>
+    </div>
+</div>
+<div class="alert-item alert-warning">
+    <div class="d-flex justify-content-between align-items-start">
+        <div>
+            <strong>Expiring Products</strong>
+            <p class="mb-0 text-muted small">8 products expiring in 7 days</p>
+        </div>
+        <small class="text-muted">1 hour ago</small>
+    </div>
+</div>
+<div class="alert-item alert-info">
+    <div class="d-flex justify-content-between align-items-start">
+        <div>
+            <strong>Pending Delivery</strong>
+            <p class="mb-0 text-muted small">4 deliveries scheduled today</p>
+        </div>
+        <small class="text-muted">2 hours ago</small>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-edit me-2"></i>Purchase Order: {{ purchase_order.order_number }}</h2>
+        <div>
+            {% if can_edit %}
+            <form method="post" class="d-inline">
+                {% csrf_token %}
+                <input type="hidden" name="update_status" value="1">
+                <select name="status" class="form-select d-inline-block" style="width: auto;" onchange="this.form.submit()">
+                    <option value="draft" {% if purchase_order.status == 'draft' %}selected{% endif %}>Draft</option>
+                    <option value="ordered" {% if purchase_order.status == 'ordered' %}selected{% endif %}>Ordered</option>
+                    <option value="partial" {% if purchase_order.status == 'partial' %}selected{% endif %}>Partial</option>
+                    <option value="received" {% if purchase_order.status == 'received' %}selected{% endif %}>Received</option>
+                </select>
+            </form>
+            {% endif %}
+            <a href="{% url 'purchase_order_list' %}" class="btn btn-secondary ms-2">
+                <i class="fas fa-arrow-left me-2"></i>Back
+            </a>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-6">
+                    <p><strong>Supplier:</strong> {{ purchase_order.supplier.name }}</p>
+                    <p><strong>Order Date:</strong> {{ purchase_order.order_date|date:"M d, Y" }}</p>
+                </div>
+                <div class="col-md-6">
+                    <p><strong>Expected Delivery:</strong> {{ purchase_order.expected_delivery_date|date:"M d, Y" }}</p>
+                    {% if can_edit %}
+                    <p><strong>Total Amount:</strong> GH₵ {{ purchase_order.total_amount|floatformat:2 }}</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">Order Items</h5>
+            {% if can_edit %}
+            <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addItemModal">
+                <i class="fas fa-plus me-1"></i>Add Item
+            </button>
+            {% endif %}
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Product</th>
+                            <th class="text-center">Quantity</th>
+                            <th class="text-center">Received</th>
+                            {% if can_edit %}
+                            <th class="text-end">Unit Price</th>
+                            <th class="text-end">Line Total</th>
+                            <th>Actions</th>
+                            {% endif %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in po_items %}
+                        <tr>
+                            <td><strong>{{ item.product.name }}</strong></td>
+                            <td class="text-center">{{ item.quantity }} {{ item.product.unit }}</td>
+                            <td class="text-center">{{ item.received_quantity|default:"0" }} {{ item.product.unit }}</td>
+                            {% if can_edit %}
+                            <td class="text-end">GH₵ {{ item.unit_price|floatformat:2 }}</td>
+                            <td class="text-end">GH₵ {{ item.line_total|floatformat:2 }}</td>
+                            <td>
+                                <button class="btn btn-sm btn-outline-danger">
+                                    <i class="fas fa-trash"></i> Remove
+                                </button>
+                            </td>
+                            {% endif %}
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="{% if can_edit %}6{% else %}3{% endif %}" class="text-center text-muted">No items in this order.{% if can_edit %} Add items to continue.{% endif %}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    {% if can_edit %}
+                    <tfoot>
+                        <tr class="table-primary">
+                            <th colspan="{% if can_edit %}4{% else %}2{% endif %}" class="text-end">Total:</th>
+                            <th class="text-end">GH₵ {{ purchase_order.total_amount|floatformat:2 }}</th>
+                            <th></th>
+                        </tr>
+                    </tfoot>
+                    {% endif %}
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if can_edit %}
+<!-- Add Item Modal -->
+<div class="modal fade" id="addItemModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Add Item to Order</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="add_item" value="1">
+                <div class="modal-body">
+                    {{ item_form.as_p }}
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Add Item</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

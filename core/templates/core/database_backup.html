@@ -1,0 +1,130 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Database Backup & Restore - Administrator - Inventory Management System{% endblock %}
+
+{% block role_name %}admin{% endblock %}
+{% block role_display %}Administrator{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #1a237e;
+    --role-accent: #ffd700;
+    --role-primary-rgb: 26, 35, 126;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}System Admin{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-database me-2"></i>Database Backup & Restore</h2>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0">Create Backup</h5>
+                </div>
+                <div class="card-body">
+                    <form id="create-backup-form" method="post" action="{% url 'mm_database_backup' %}">
+                        {% csrf_token %}
+                        <div class="mb-3">
+                            {{ form.backup_name.label_tag }}
+                            {{ form.backup_name }}
+                            <small class="form-text text-muted">{{ form.backup_name.help_text }}</small>
+                        </div>
+                        <div class="mb-3">
+                            <div class="form-check">
+                                {{ form.include_media }}
+                                <label class="form-check-label" for="{{ form.include_media.id_for_label }}">
+                                    {{ form.include_media.label }}
+                                </label>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <div class="form-check">
+                                {{ form.encrypted }}
+                                <label class="form-check-label" for="{{ form.encrypted.id_for_label }}">
+                                    {{ form.encrypted.label }}
+                                </label>
+                            </div>
+                            <small class="form-text text-muted">{{ form.encrypted.help_text }}</small>
+                        </div>
+                        <button type="submit" id="create-backup-btn" class="btn btn-primary" form="create-backup-form">
+                            <i class="fas fa-download me-2"></i><span class="btn-text">Create Backup</span>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0">Backup History &amp; Restore</h5>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted small mb-2">If the database crashes, choose a backup below and click <strong>Restore</strong> to load that data back.</p>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Backup File</th>
+                                    <th>Size</th>
+                                    <th>Date</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for backup in backups %}
+                                <tr>
+                                    <td><small>{{ backup.backup_file }}</small></td>
+                                    <td>{{ backup.backup_size|filesizeformat }}</td>
+                                    <td><small>{{ backup.created_at|date:"M d, Y H:i" }}</small></td>
+                                    <td>
+                                        {% if backup.file_exists %}
+                                        <form method="post" action="{% url 'mm_database_restore' %}" class="d-inline" onsubmit="return confirm('Load data from this backup? Existing records with the same IDs may be overwritten.');">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="backup_file" value="{{ backup.backup_file }}">
+                                            <button type="submit" class="btn btn-sm btn-outline-primary"><i class="fas fa-undo me-1"></i>Restore</button>
+                                        </form>
+                                        {% else %}
+                                        <span class="text-muted small">File missing</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="4" class="text-center text-muted">No backups yet. Create one in the form above.</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+(function() {
+    var form = document.getElementById('create-backup-form');
+    var btn = document.getElementById('create-backup-btn');
+    if (form && btn) {
+        form.addEventListener('submit', function() {
+            var textSpan = btn.querySelector('.btn-text');
+            if (textSpan) textSpan.textContent = 'Creating…';
+            btn.disabled = true;
+        });
+    }
+})();
+</script>
+{% endblock %}

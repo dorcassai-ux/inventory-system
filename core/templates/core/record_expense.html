@@ -1,0 +1,184 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Record Expense - Accountant - Inventory Management System{% endblock %}
+
+{% block role_name %}accountant{% endblock %}
+{% block role_display %}Accountant{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #4a148c;
+    --role-accent: #a5f3fc;
+    --role-primary-rgb: 74, 20, 140;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Accountant{% endblock %}
+
+{% block sidebar_menu %}
+<li>
+    <a href="{% url 'dashboard' %}" class="active">
+        <i class="fas fa-home"></i>
+        <span>Dashboard</span>
+    </a>
+</li>
+<li>
+    <a href="{% url 'vat_returns' %}">
+        <i class="fas fa-receipt"></i>
+        <span>VAT Returns</span>
+    </a>
+</li>
+<li>
+    <a href="{% url 'pl_statement' %}">
+        <i class="fas fa-chart-pie"></i>
+        <span>P&L Statements</span>
+    </a>
+</li>
+<li>
+    <a href="{% url 'expense_categories' %}">
+        <i class="fas fa-money-bill-wave"></i>
+        <span>Expense Categories</span>
+    </a>
+</li>
+<li>
+    <a href="{% url 'receivables_aging' %}">
+        <i class="fas fa-arrow-circle-down"></i>
+        <span>Receivables Aging</span>
+    </a>
+</li>
+<li>
+    <a href="{% url 'payables_aging' %}">
+        <i class="fas fa-arrow-circle-up"></i>
+        <span>Payables Aging</span>
+    </a>
+</li>
+<li>
+    <a href="{% url 'tax_management' %}">
+        <i class="fas fa-file-invoice-dollar"></i>
+        <span>Tax Management</span>
+    </a>
+</li>
+<li>
+    <a href="{% url 'record_expense' %}" class="active">
+        <i class="fas fa-plus-circle"></i>
+        <span>Record Expense</span>
+    </a>
+</li>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-money-bill-wave me-2"></i>Record Expense</h2>
+        <a href="{% url 'mm_pl_statement' %}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Back to Accounting
+        </a>
+    </div>
+
+    <div class="row">
+        <div class="col-md-8 offset-md-2">
+            <div class="dashboard-card">
+                <form method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="{{ form.amount.id_for_label }}" class="form-label">
+                                {{ form.amount.label }} <span class="text-danger">*</span>
+                            </label>
+                            <div class="input-group">
+                                <span class="input-group-text">GH₵</span>
+                                {{ form.amount }}
+                            </div>
+                            {% if form.amount.errors %}
+                                <div class="text-danger small mt-1">{{ form.amount.errors }}</div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label for="{{ form.expense_date.id_for_label }}" class="form-label">
+                                {{ form.expense_date.label }} <span class="text-danger">*</span>
+                            </label>
+                            {{ form.expense_date }}
+                            {% if form.expense_date.errors %}
+                                <div class="text-danger small mt-1">{{ form.expense_date.errors }}</div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label for="{{ form.category.id_for_label }}" class="form-label">
+                                {{ form.category.label }} <span class="text-danger">*</span>
+                            </label>
+                            {{ form.category }}
+                            {% if form.category.errors %}
+                                <div class="text-danger small mt-1">{{ form.category.errors }}</div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label for="{{ form.payment_method.id_for_label }}" class="form-label">
+                                {{ form.payment_method.label }}
+                            </label>
+                            {{ form.payment_method }}
+                            {% if form.payment_method.errors %}
+                                <div class="text-danger small mt-1">{{ form.payment_method.errors }}</div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="col-12">
+                            <label for="{{ form.vendor.id_for_label }}" class="form-label">
+                                {{ form.vendor.label }}
+                            </label>
+                            {{ form.vendor }}
+                            {% if form.vendor.errors %}
+                                <div class="text-danger small mt-1">{{ form.vendor.errors }}</div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="col-12">
+                            <label for="{{ form.description.id_for_label }}" class="form-label">
+                                {{ form.description.label }} <span class="text-danger">*</span>
+                            </label>
+                            {{ form.description }}
+                            {% if form.description.errors %}
+                                <div class="text-danger small mt-1">{{ form.description.errors }}</div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="col-12">
+                            <label for="{{ form.receipt.id_for_label }}" class="form-label">
+                                {{ form.receipt.label }}
+                            </label>
+                            {{ form.receipt }}
+                            {% if form.receipt.errors %}
+                                <div class="text-danger small mt-1">{{ form.receipt.errors }}</div>
+                            {% endif %}
+                            {% if form.receipt.help_text %}
+                                <small class="form-text text-muted">{{ form.receipt.help_text }}</small>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger mt-3">
+                            {{ form.non_field_errors }}
+                        </div>
+                    {% endif %}
+
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-end mt-4">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save me-2"></i>Record Expense
+                        </button>
+                        <a href="{% url 'mm_pl_statement' %}" class="btn btn-secondary">
+                            <i class="fas fa-times me-2"></i>Cancel
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Total Inventory - Manager - Inventory Management System{% endblock %}
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Manager{% endblock %}
+{% block role_styles %}
+<style>:root { --role-primary: #1b5e20; --role-accent: #4dd0e1; --role-primary-rgb: 27, 94, 32; }</style>
+{% endblock %}
+{% block sidebar_title %}Store Manager{% endblock %}
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-boxes me-2"></i>Total Inventory</h2>
+        <a href="{% url 'manager_index' %}" class="btn btn-secondary"><i class="fas fa-arrow-left me-2"></i>Back</a>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <div class="col-md-6">
+            <div class="card border-primary">
+                <div class="card-body text-center">
+                    <h6 class="text-muted">Total Inventory Value (at cost)</h6>
+                    <h3 class="text-primary">GH₵ {{ total_value|floatformat:2 }}</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card border-secondary">
+                <div class="card-body text-center">
+                    <h6 class="text-muted">Active Products</h6>
+                    <h3 class="text-secondary">{{ total_products }}</h3>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header bg-light"><h5 class="mb-0">Value by Category</h5></div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Category</th>
+                            <th class="text-end">Products</th>
+                            <th class="text-end">Value (GH₵)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in by_category %}
+                        <tr>
+                            <td>{{ row.category.name }}</td>
+                            <td class="text-end">{{ row.product_count }}</td>
+                            <td class="text-end">{{ row.value|floatformat:2 }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="3" class="text-center text-muted py-3">No category data.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <p class="text-muted small mt-3">Read-only. Value = sum of (bulk stock × cost price) per product.</p>
+</div>
+{% endblock %}

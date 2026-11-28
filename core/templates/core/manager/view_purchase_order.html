@@ -1,0 +1,117 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Purchase Order {{ purchase_order.order_number }} - Manager - Inventory Management System{% endblock %}
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Manager{% endblock %}
+{% block role_styles %}
+<style>:root { --role-primary: #1b5e20; --role-accent: #4dd0e1; --role-primary-rgb: 27, 94, 32; }</style>
+{% endblock %}
+{% block sidebar_title %}Store Manager{% endblock %}
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-shopping-cart me-2"></i>Purchase Order: {{ purchase_order.order_number }}</h2>
+        <div>
+            <a href="{% url 'manager_purchase_order_list' %}" class="btn btn-outline-secondary"><i class="fas fa-arrow-left me-2"></i>Back to List</a>
+            <a href="{% url 'manager_edit_purchase_order' purchase_order.id %}" class="btn btn-primary"><i class="fas fa-edit me-2"></i>Edit / Add Items</a>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card mb-4">
+                <div class="card-header"><h5 class="mb-0">Order Details</h5></div>
+                <div class="card-body">
+                    <div class="row mb-3">
+                        <div class="col-md-6"><strong>Supplier:</strong> {{ purchase_order.supplier.name }}</div>
+                        <div class="col-md-6"><strong>Order Date:</strong> {{ purchase_order.order_date|date:"M d, Y" }}</div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-md-6"><strong>Expected Delivery:</strong> {{ purchase_order.expected_delivery_date|date:"M d, Y" }}</div>
+                        <div class="col-md-6">
+                            <strong>Status:</strong>
+                            <span class="badge bg-{% if purchase_order.status == 'draft' %}secondary{% elif purchase_order.status == 'ordered' %}warning{% elif purchase_order.status == 'partial' %}info{% elif purchase_order.status == 'received' %}success{% else %}danger{% endif %}">{{ purchase_order.get_status_display }}</span>
+                        </div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-md-6"><strong>Total Amount:</strong> GH₵ {{ purchase_order.total_amount|floatformat:2 }}</div>
+                    </div>
+                    {% if po_grns %}
+                    <div class="row mb-3">
+                        <div class="col-12">
+                            <strong>Received orders (delivery tracking):</strong>
+                            <ul class="mb-0 mt-1">
+                                {% for grn in po_grns %}
+                                <li><code>{{ grn.grn_number }}</code> — {{ grn.received_date|date:"M d, Y" }} ({{ grn.get_status_display }}) — by {{ grn.received_by.get_full_name|default:grn.received_by.username }}</li>
+                                {% endfor %}
+                            </ul>
+                            <small class="text-muted">PO number {{ purchase_order.order_number }} matches these received order numbers for delivered stock.</small>
+                        </div>
+                    </div>
+                    {% endif %}
+                    {% if purchase_order.notes %}
+                    <div class="row"><div class="col-12"><strong>Notes:</strong><p class="mb-0">{{ purchase_order.notes }}</p></div></div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header"><h5 class="mb-0">Order Items</h5></div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Product</th>
+                                    <th class="text-end">Quantity (Boxes)</th>
+                                    <th class="text-end">Received</th>
+                                    <th class="text-end">Pending</th>
+                                    <th class="text-end">Unit Price</th>
+                                    <th class="text-end">Line Total</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item_data in items_with_pending %}
+                                {% with item=item_data.item pending=item_data.pending %}
+                                <tr>
+                                    <td>{{ item.product.name }}</td>
+                                    <td class="text-end">{{ item.quantity|floatformat:2 }} {{ item.product.get_bulk_unit_display }}s</td>
+                                    <td class="text-end"><span class="badge bg-success">{{ item.received_quantity|floatformat:2 }}</span></td>
+                                    <td class="text-end"><span class="badge bg-warning">{{ pending|floatformat:2 }}</span></td>
+                                    <td class="text-end">GH₵ {{ item.unit_price|floatformat:2 }}</td>
+                                    <td class="text-end">GH₵ {{ item.line_total|floatformat:2 }}</td>
+                                    <td>
+                                        <a href="{% url 'manager_edit_purchase_order' purchase_order.id %}" class="btn btn-sm btn-outline-primary" title="Edit item"><i class="fas fa-edit"></i></a>
+                                    </td>
+                                </tr>
+                                {% endwith %}
+                                {% empty %}
+                                <tr><td colspan="7" class="text-center text-muted">No items in this order</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header"><h5 class="mb-0">Supplier Information</h5></div>
+                <div class="card-body">
+                    <p><strong>Name:</strong> {{ purchase_order.supplier.name }}</p>
+                    {% if purchase_order.supplier.contact_person %}<p><strong>Contact:</strong> {{ purchase_order.supplier.contact_person }}</p>{% endif %}
+                    {% if purchase_order.supplier.phone %}<p><strong>Phone:</strong> {{ purchase_order.supplier.phone }}</p>{% endif %}
+                    {% if purchase_order.supplier.email %}<p><strong>Email:</strong> {{ purchase_order.supplier.email }}</p>{% endif %}
+                    {% if purchase_order.supplier.address %}<p><strong>Address:</strong><br>{{ purchase_order.supplier.address }}</p>{% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

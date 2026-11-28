@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Edit Attribute - Admin - Inventory{% endblock %}
+{% block role_name %}admin{% endblock %}
+{% block role_display %}Administrator{% endblock %}
+{% block sidebar_title %}System Admin{% endblock %}
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'mm_admin_attributes_list' %}">Attributes</a></li>
+            <li class="breadcrumb-item active">Edit Attribute</li>
+        </ol>
+    </nav>
+    <h2 class="mb-4">Edit Attribute</h2>
+    <div class="card">
+        <div class="card-body">
+            <form method="post">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label class="form-label">Category</label>
+                    <input type="text" class="form-control bg-light" value="{{ parent_category.name|default:category.name }}" readonly disabled>
+                </div>
+                {% if parent_category %}
+                <div class="mb-3">
+                    <label class="form-label">Subcategory</label>
+                    <input type="text" class="form-control bg-light" value="{{ category.name }}" readonly disabled>
+                </div>
+                {% endif %}
+                <div class="mb-3">
+                    <label class="form-label">Attribute name <span class="text-danger">*</span></label>
+                    <input type="text" name="name" class="form-control" value="{{ attribute.name }}" required placeholder="e.g. Cut Type, Brand">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Control type</label>
+                    <select name="type" class="form-select">
+                        {% for value, label in attribute_types %}
+                        <option value="{{ value }}" {% if attribute.type == value %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Values accepted</label>
+                    <select name="value_type" class="form-select">
+                        {% for value, label in value_types %}
+                        <option value="{{ value }}" {% if attribute.value_type == value %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Display order</label>
+                    <input type="number" name="display_order" class="form-control" value="{{ attribute.display_order|default:0 }}" min="0">
+                </div>
+                <div class="mb-3">
+                    <div class="form-check">
+                        <input type="checkbox" name="is_required" class="form-check-input" id="req" {% if attribute.is_required %}checked{% endif %}>
+                        <label class="form-check-label" for="req">Required</label>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary">Update</button>
+                <a href="{% url 'mm_admin_attributes_list' %}" class="btn btn-outline-secondary">Cancel</a>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

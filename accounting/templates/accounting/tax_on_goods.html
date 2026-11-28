@@ -1,0 +1,103 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Tax on Goods - Store Back Office - Inventory Management System{% endblock %}
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Back Office{% endblock %}
+{% block role_styles %}
+<style>:root { --role-primary: #4a148c; --role-accent: #a5f3fc; }</style>
+{% endblock %}
+{% block sidebar_title %}Store Back Office{% endblock %}
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-percent me-2"></i>Tax on Goods</h2>
+        <a href="{% url 'tax_management' %}" class="btn btn-outline-secondary">Tax Management</a>
+    </div>
+
+    <div class="alert alert-info">
+        <strong>How it works:</strong> These rates are used when calculating sales at the POS and on receipts. VAT, NHIL, and GETFund are applied to the subtotal. Change rates here when the government updates tax (increment/decrement) or when you add an additional tax. New sales will use the updated rates immediately.
+    </div>
+
+    <div class="alert alert-info">
+        <strong>Tax Master:</strong> Name, Rate (%) or Fixed Amount, Type (Percentage/Fixed), <strong>VAT Flag (Yes/No)</strong> for Input/Output VAT reporting, <strong>Active (Yes/No)</strong>, <strong>Valid From / Valid To</strong> (optional). Only taxes with Active = Yes and current date within Valid From–Valid To are available for product assignment.
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header">Add or update tax rate</div>
+        <div class="card-body">
+            <form method="post">
+                {% csrf_token %}
+                <div class="row g-3">
+                    <div class="col-md-2">{{ form.code.label_tag }}{{ form.code }}{% if form.code.errors %}<div class="text-danger small">{{ form.code.errors }}</div>{% endif %}</div>
+                    <div class="col-md-3">{{ form.name.label_tag }}{{ form.name }}{% if form.name.errors %}<div class="text-danger small">{{ form.name.errors }}</div>{% endif %}</div>
+                    <div class="col-md-2">{{ form.rate_type.label_tag }}{{ form.rate_type }}</div>
+                    <div class="col-md-2" id="wrap_rate_percent">{{ form.rate_percent.label_tag }}{{ form.rate_percent }}{% if form.rate_percent.errors %}<div class="text-danger small">{{ form.rate_percent.errors }}</div>{% endif %}</div>
+                    <div class="col-md-2" id="wrap_fixed_amount" style="display:none;">{{ form.fixed_amount.label_tag }}{{ form.fixed_amount }}{% if form.fixed_amount.errors %}<div class="text-danger small">{{ form.fixed_amount.errors }}</div>{% endif %}</div>
+                    <div class="col-md-2 d-flex align-items-end pt-2"><div class="form-check">{{ form.is_vat }} {{ form.is_vat.label }}</div></div>
+                    <div class="col-md-2">{{ form.effective_from.label_tag }}{{ form.effective_from }}</div>
+                    <div class="col-md-2">{{ form.valid_to.label_tag }}{{ form.valid_to }}</div>
+                    <div class="col-md-2 d-flex align-items-end pt-2"><div class="form-check">{{ form.is_active }} {{ form.is_active.label }}</div></div>
+                    <div class="col-12">{{ form.notes.label_tag }}{{ form.notes }}</div>
+                </div>
+                <button type="submit" class="btn btn-primary mt-3">Save tax rate</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">Current tax rates (used for sales & receipts)</div>
+        <div class="card-body table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Code</th>
+                        <th>Name</th>
+                        <th>Type</th>
+                        <th>Rate / Amount</th>
+                        <th>VAT Flag</th>
+                        <th>Active</th>
+                        <th>Valid From</th>
+                        <th>Valid To</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in tax_rates %}
+                    <tr>
+                        <td>{{ r.get_code_display }}</td>
+                        <td>{{ r.name }}</td>
+                        <td>{{ r.get_rate_type_display }}</td>
+                        <td>{% if r.rate_type == 'percentage' %}{{ r.rate_percent }}%{% else %}GH₵ {{ r.fixed_amount|floatformat:2 }}{% endif %}</td>
+                        <td>{% if r.is_vat %}<span class="badge bg-primary">VAT</span>{% else %}—{% endif %}</td>
+                        <td>{% if r.is_active %}<span class="badge bg-success">Yes</span>{% else %}<span class="badge bg-secondary">No</span>{% endif %}</td>
+                        <td>{{ r.effective_from|default:"—" }}</td>
+                        <td>{{ r.valid_to|default:"—" }}</td>
+                        <td><a href="{% url 'tax_rate_edit' r.pk %}" class="btn btn-sm btn-outline-primary">Edit</a></td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="9" class="text-center text-muted">No tax rates defined. Add VAT and other taxes above.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        var rateType = document.querySelector('select[name="rate_type"]');
+        var wrapPercent = document.getElementById('wrap_rate_percent');
+        var wrapFixed = document.getElementById('wrap_fixed_amount');
+        function toggle() {
+            var v = rateType ? rateType.value : 'percentage';
+            if (wrapPercent) wrapPercent.style.display = (v === 'percentage') ? 'block' : 'none';
+            if (wrapFixed) wrapFixed.style.display = (v === 'fixed') ? 'block' : 'none';
+        }
+        if (rateType) { rateType.addEventListener('change', toggle); toggle(); }
+    });
+    </script>
+</div>
+{% endblock %}

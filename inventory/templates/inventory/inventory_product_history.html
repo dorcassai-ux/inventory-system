@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Inventory History - {{ product.name }}{% endblock %}
+
+{% block role_name %}stock{% endblock %}
+{% block role_display %}Stock Keeper{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #e65100;
+    --role-accent: #c8e6c9;
+    --role-primary-rgb: 230, 81, 0;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Stock Keeper{% endblock %}
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_stock.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="mb-1"><i class="fas fa-history me-2"></i>Inventory History</h2>
+            <p class="text-muted mb-0">{{ product.name }} — quantities, cost per unit, and total inventory value after each transaction</p>
+        </div>
+        <div>
+            <a href="{% url 'product_stock_details' product.id %}" class="btn btn-outline-primary me-2"><i class="fas fa-chart-line me-1"></i>Stock details</a>
+            <a href="{% url 'inventory_management' %}" class="btn btn-secondary"><i class="fas fa-arrow-left me-1"></i>Back to Inventory</a>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header bg-light">
+            <h5 class="mb-0">Transactions (newest first)</h5>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Date / Time</th>
+                            <th>Type</th>
+                            <th class="text-end">Qty (base)</th>
+                            <th class="text-end">Qty (bulk)</th>
+                            <th class="text-end">Cost/unit</th>
+                            <th class="text-end">Total cost</th>
+                            <th class="text-end">Stock after (base)</th>
+                            <th class="text-end">Value after</th>
+                            <th>Reference</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in page_obj %}
+                        <tr>
+                            <td>{{ row.movement.created_at|date:"Y-m-d H:i" }}</td>
+                            <td>
+                                <span class="badge {% if row.movement.movement_type == 'purchase' or row.movement.movement_type == 'return' %}bg-success{% elif row.movement.movement_type == 'sale_wholesale' or row.movement.movement_type == 'sale_retail_piece' or row.movement.movement_type == 'sale_retail_box' or row.movement.movement_type == 'damage' %}bg-primary{% else %}bg-secondary{% endif %}">
+                                    {{ row.movement.get_movement_type_display }}
+                                </span>
+                            </td>
+                            <td class="text-end">{{ row.qty_retail|floatformat:2 }} {{ product.get_retail_unit_display }}</td>
+                            <td class="text-end">{{ row.qty_bulk|floatformat:2 }} {{ product.get_bulk_unit_display }}</td>
+                            <td class="text-end">GH₵ {{ row.movement.cost_per_unit|floatformat:2 }}</td>
+                            <td class="text-end">GH₵ {{ row.movement.total_cost|floatformat:2 }}</td>
+                            <td class="text-end">{{ row.stock_retail_after|floatformat:2 }}</td>
+                            <td class="text-end"><strong>GH₵ {{ row.value_after|floatformat:2 }}</strong></td>
+                            <td>{{ row.movement.reference_type|default:"" }} {{ row.movement.reference_id|default:"" }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="9" class="text-center text-muted py-4">No transactions yet for this product.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if page_obj.paginator.num_pages > 1 %}
+            <nav class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3" aria-label="History pagination">
+                <div class="text-muted small">
+                    Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }} ({{ page_obj.paginator.count }} total)
+                </div>
+                <ul class="pagination pagination-sm mb-0">
+                    {% if page_obj.has_previous %}
+                    <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}">Prev</a></li>
+                    {% endif %}
+                    <li class="page-item disabled"><span class="page-link">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span></li>
+                    {% if page_obj.has_next %}
+                    <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}">Next</a></li>
+                    {% endif %}
+                </ul>
+            </nav>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

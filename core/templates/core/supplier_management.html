@@ -1,0 +1,171 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Supplier Management - Store Manager - Inventory Management System{% endblock %}
+
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Manager{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #1b5e20;
+    --role-accent: #4dd0e1;
+    --role-primary-rgb: 27, 94, 32;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Store Manager{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <h2 class="mb-0"><i class="fas fa-truck me-2"></i>Supplier Management</h2>
+        <div class="d-flex gap-2 align-items-center">
+            <a href="{% url suppliers_url %}{% if search %}?search={{ search|urlencode }}{% endif %}" class="btn btn-outline-primary {% if not show_archived %}active{% endif %}">Active</a>
+            <a href="{% url suppliers_url %}?archived=1{% if search %}&search={{ search|urlencode }}{% endif %}" class="btn btn-outline-secondary {% if show_archived %}active{% endif %}">Archived</a>
+            {% if can_edit %}
+            <button type="button" class="btn btn-primary" id="addSupplierBtn" data-bs-toggle="modal" data-bs-target="#supplierModal">
+                <i class="fas fa-plus me-2"></i>Add Supplier
+            </button>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-2 align-items-end">
+                {% if show_archived %}<input type="hidden" name="archived" value="1">{% endif %}
+                <div class="col-md-8">
+                    <label class="form-label small">Search suppliers</label>
+                    <input type="text" name="search" class="form-control" placeholder="Name, contact, phone, email, supplier number..." value="{{ search }}">
+                </div>
+                <div class="col-md-4">
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-search me-2"></i>Search</button>
+                    {% if search %}<a href="{% url suppliers_url %}{% if show_archived %}?archived=1{% endif %}" class="btn btn-outline-secondary">Clear</a>{% endif %}
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        {% for supplier in suppliers %}
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0">{% if supplier.supplier_number %}<span class="text-muted small me-2">#{{ supplier.supplier_number }}</span>{% endif %}{{ supplier.name }}</h5>
+                    <div>
+                        <span class="badge bg-{% if supplier.rating >= 4 %}success{% elif supplier.rating >= 3 %}warning{% else %}danger{% endif %}">
+                            ⭐ {{ supplier.rating|floatformat:1 }}
+                        </span>
+                    </div>
+                </div>
+                <div class="card-body">
+                    {% if supplier.contact_person %}
+                    <p class="mb-1"><strong>Contact:</strong> {{ supplier.contact_person }}</p>
+                    {% endif %}
+                    {% if supplier.phone %}
+                    <p class="mb-1"><strong>Phone:</strong> {{ supplier.phone }}</p>
+                    {% endif %}
+                    {% if supplier.alternate_phone %}
+                    <p class="mb-1"><strong>Alt. Phone:</strong> {{ supplier.alternate_phone }}</p>
+                    {% endif %}
+                    {% if supplier.email %}
+                    <p class="mb-1"><strong>Email:</strong> {{ supplier.email }}</p>
+                    {% endif %}
+                    <hr>
+                    <div class="row text-center">
+                        <div class="col-6">
+                            <small class="text-muted">Total Orders</small>
+                            <h6>{{ supplier.total_orders|default:0 }}</h6>
+                        </div>
+                        {% if can_edit %}
+                        <div class="col-6">
+                            <small class="text-muted">Total Spent</small>
+                            <h6>GH₵ {{ supplier.total_spent|default:0|floatformat:2 }}</h6>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="card-footer">
+                    {% if can_edit %}
+                    <a href="{% url suppliers_url %}?edit={{ supplier.id }}" class="btn btn-sm btn-outline-primary">
+                        <i class="fas fa-edit"></i> Edit
+                    </a>
+                    {% if not show_archived %}
+                    <a href="{% url supplier_archive_url supplier.id %}" class="btn btn-sm btn-outline-warning" onclick="return confirm('Archive this supplier?');">
+                        <i class="fas fa-archive"></i> Archive
+                    </a>
+                    <a href="{% url supplier_delete_url supplier.id %}" class="btn btn-sm btn-outline-danger" onclick="return confirm('Permanently delete this supplier? This cannot be undone.');">
+                        <i class="fas fa-trash"></i> Delete
+                    </a>
+                    {% else %}
+                    <a href="{% url supplier_restore_url supplier.id %}" class="btn btn-sm btn-success">
+                        <i class="fas fa-undo"></i> Restore
+                    </a>
+                    {% endif %}
+                    {% else %}
+                    <a href="{% url 'purchase_order_list' %}?supplier={{ supplier.id }}" class="btn btn-sm btn-outline-info">
+                        <i class="fas fa-eye"></i> View Orders
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-12">
+            <div class="alert alert-info">
+                <i class="fas fa-info-circle me-2"></i>No suppliers added yet. Add your first supplier to start managing purchases.
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+{% if can_edit %}
+<!-- Add/Edit Supplier Modal -->
+<div class="modal fade" id="supplierModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">{% if edit_supplier_id %}Edit Supplier{% else %}Add Supplier{% endif %}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" id="supplierForm">
+                {% csrf_token %}
+                <input type="hidden" name="supplier_id" id="id_supplier_id" value="{{ edit_supplier_id|default:'' }}">
+                <div class="modal-body">
+                    {{ form.as_p }}
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Supplier</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  var m = document.getElementById('supplierModal');
+  var addBtn = document.getElementById('addSupplierBtn');
+  if (m && addBtn) {
+    m.addEventListener('show.bs.modal', function(ev) {
+      if (ev.relatedTarget && ev.relatedTarget.id === 'addSupplierBtn') {
+        var f = document.getElementById('supplierForm');
+        if (f) f.reset();
+        var hid = document.getElementById('id_supplier_id');
+        if (hid) hid.value = '';
+      }
+    });
+  }
+  if (m && {% if edit_supplier_id %}true{% else %}false{% endif %}) new bootstrap.Modal(m).show();
+});
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Authorize Return - Inventory Management System{% endblock %}
+
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Manager{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row">
+        <div class="col-md-8 mx-auto">
+            <div class="card">
+                <div class="card-header bg-warning text-white">
+                    <h5 class="mb-0"><i class="fas fa-shield-alt me-2"></i>Manager Authorization Required</h5>
+                </div>
+                <div class="card-body">
+                    <div class="alert alert-warning">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        This return requires manager authorization due to the refund amount or reason code.
+                    </div>
+
+                    <div class="mb-4">
+                        <h6>Return Details</h6>
+                        <table class="table table-sm">
+                            <tr>
+                                <td><strong>Return #:</strong></td>
+                                <td>{{ return_trans.return_number }}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Original Invoice:</strong></td>
+                                <td>{{ return_trans.sale.invoice_number }}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Customer:</strong></td>
+                                <td>{% if return_trans.customer %}{{ return_trans.customer.name }}{% else %}Walk-in{% endif %}</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Refund Amount:</strong></td>
+                                <td><strong class="text-danger">GH₵ {{ return_trans.refund_amount|floatformat:2 }}</strong></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Primary Reason:</strong></td>
+                                <td>{{ return_trans.primary_reason }}</td>
+                            </tr>
+                        </table>
+                    </div>
+
+                    <form method="post">
+                        {% csrf_token %}
+                        <div class="mb-3">
+                            <label class="form-label"><strong>Action</strong> <span class="text-danger">*</span></label>
+                            <select class="form-select" name="action" required>
+                                <option value="">-- Select Action --</option>
+                                <option value="approve">Approve Return</option>
+                                <option value="reject">Reject Return</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-3" id="rejectionReason" style="display: none;">
+                            <label class="form-label">Rejection Reason</label>
+                            <textarea class="form-control" name="rejection_reason" rows="3" placeholder="Enter reason for rejection..."></textarea>
+                        </div>
+
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-primary btn-lg">
+                                <i class="fas fa-check me-2"></i>Submit Authorization
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.querySelector('select[name="action"]').addEventListener('change', function() {
+    const rejectionReason = document.getElementById('rejectionReason');
+    if (this.value === 'reject') {
+        rejectionReason.style.display = 'block';
+    } else {
+        rejectionReason.style.display = 'none';
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,124 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Sales Records - Manager - Inventory Management System{% endblock %}
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Manager{% endblock %}
+{% block role_styles %}
+<style>:root { --role-primary: #1b5e20; --role-accent: #4dd0e1; --role-primary-rgb: 27, 94, 32; }</style>
+{% endblock %}
+{% block sidebar_title %}Store Manager{% endblock %}
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<style>@media print { .no-print { display: none !important; } }</style>
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2 no-print">
+        <h2 class="mb-0"><i class="fas fa-receipt me-2"></i>Sales Records</h2>
+        <div class="d-flex gap-2">
+            <a href="{% url 'manager_sales_records' %}?date_from={{ date_from }}&date_to={{ date_to }}&status={{ status_filter }}&cashier={{ cashier }}&search={{ search }}&export=csv" class="btn btn-outline-success"><i class="fas fa-file-csv me-2"></i>Export CSV</a>
+            <button type="button" class="btn btn-outline-secondary" onclick="window.print();"><i class="fas fa-print me-2"></i>Print</button>
+            <a href="{% url 'dashboard' %}" class="btn btn-secondary"><i class="fas fa-arrow-left me-2"></i>Back</a>
+        </div>
+    </div>
+
+    <div class="card mb-3 no-print">
+        <div class="card-body py-3">
+            <strong>Total inventory value (at cost):</strong> GH₵ {{ total_inventory_value|floatformat:2 }}
+        </div>
+    </div>
+    <div class="card mb-4 no-print">
+        <div class="card-header bg-light"><h5 class="mb-0">Filters</h5></div>
+        <div class="card-body">
+            <form method="get" class="row g-3">
+                <div class="col-md-2">
+                    <label class="form-label">From</label>
+                    <input type="date" name="date_from" class="form-control" value="{{ date_from }}">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">To</label>
+                    <input type="date" name="date_to" class="form-control" value="{{ date_to }}">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Status</label>
+                    <select name="status" class="form-select">
+                        <option value="">All</option>
+                        <option value="completed" {% if status_filter == 'completed' %}selected{% endif %}>Completed</option>
+                        <option value="cancelled" {% if status_filter == 'cancelled' %}selected{% endif %}>Cancelled</option>
+                        <option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>Pending</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Cashier</label>
+                    <select name="cashier" class="form-select">
+                        <option value="">All</option>
+                        {% for u in cashiers %}
+                        <option value="{{ u.id }}" {% if cashier_id == u.id %}selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Search</label>
+                    <input type="text" name="search" class="form-control" placeholder="Invoice, customer" value="{{ search }}">
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary me-2">Filter</button>
+                    <a href="{% url 'manager_sales_records' %}" class="btn btn-outline-secondary">Clear</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Date</th>
+                            <th>Invoice</th>
+                            <th>Customer</th>
+                            <th class="text-end">Amount</th>
+                            <th>Payment</th>
+                            <th>Status</th>
+                            <th>Cashier</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for sale in sales %}
+                        <tr>
+                            <td>{{ sale.sale_date|date:"Y-m-d H:i" }}</td>
+                            <td><code>{{ sale.invoice_number }}</code></td>
+                            <td>{% if sale.customer %}{{ sale.customer.name }}{% else %}{{ sale.customer_name|default:"—" }}{% endif %}</td>
+                            <td class="text-end">GH₵ {{ sale.total_amount|floatformat:2 }}</td>
+                            <td>{{ sale.get_payment_method_display }}</td>
+                            <td><span class="badge bg-{% if sale.status == 'completed' %}success{% elif sale.status == 'cancelled' %}danger{% else %}warning{% endif %}">{{ sale.get_status_display }}</span></td>
+                            <td>{{ sale.created_by.get_full_name|default:sale.created_by.username }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="7" class="text-center text-muted py-4">No sales found.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% if page_obj.paginator.num_pages > 1 %}
+        <div class="card-footer no-print">
+            <nav>
+                <ul class="pagination pagination-sm mb-0 justify-content-center">
+                    {% if page_obj.has_previous %}
+                    <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if cashier %}&cashier={{ cashier }}{% endif %}{% if search %}&search={{ search }}{% endif %}">Prev</a></li>
+                    {% endif %}
+                    <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
+                    {% if page_obj.has_next %}
+                    <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if cashier %}&cashier={{ cashier }}{% endif %}{% if search %}&search={{ search }}{% endif %}">Next</a></li>
+                    {% endif %}
+                </ul>
+            </nav>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

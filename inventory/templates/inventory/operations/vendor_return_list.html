@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block title %}Vendor returns{% endblock %}
+{% block role_name %}{% if request.user.userprofile.is_manager %}manager{% else %}stock{% endif %}{% endblock %}
+{% block sidebar_menu %}{% include 'core/includes/sidebar_manager_or_stock.html' %}{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+        <div>
+            <h2 class="mb-1">Vendor returns (RTV)</h2>
+            <p class="text-muted mb-0 small">Send damaged, expired, or wrong goods back to a supplier. Stock is reduced when you post the return.</p>
+        </div>
+        <a href="{% if request.user.userprofile.is_manager %}{% url 'mm_vendor_return_create' %}{% else %}{% url 'vendor_return_create' %}{% endif %}" class="btn btn-danger">New return to vendor</a>
+    </div>
+    <div class="card"><div class="table-responsive"><table class="table table-hover mb-0">
+        <thead class="table-light"><tr><th>Reference</th><th>Supplier</th><th>Lines</th><th>Status</th><th>By</th><th>Date</th><th></th></tr></thead>
+        <tbody>{% for r in page_obj %}
+        <tr>
+            <td><code>{{ r.reference_id }}</code></td>
+            <td>{{ r.supplier.name|default:"—" }}</td>
+            <td>{{ r.lines.count }}</td>
+            <td><span class="badge bg-{% if r.status == 'posted' %}success{% else %}secondary{% endif %}">{{ r.get_status_display }}</span></td>
+            <td>{{ r.created_by.get_full_name|default:r.created_by.username }}</td>
+            <td>{{ r.created_at|date:"M d, Y H:i" }}</td>
+            <td>
+                <a href="{% if request.user.userprofile.is_manager %}{% url 'mm_vendor_return_detail' r.id %}{% else %}{% url 'vendor_return_detail' r.id %}{% endif %}" class="btn btn-sm btn-outline-primary">View</a>
+                <a href="{% if request.user.userprofile.is_manager %}{% url 'mm_vendor_return_print' r.id %}{% else %}{% url 'vendor_return_print' r.id %}{% endif %}" class="btn btn-sm btn-outline-secondary" target="_blank"><i class="fas fa-print"></i></a>
+            </td>
+        </tr>{% empty %}<tr><td colspan="7" class="text-center text-muted py-4">No vendor returns yet. Use when supplier accepts goods back (damaged, expired, wrong delivery).</td></tr>{% endfor %}</tbody>
+    </table></div></div>
+</div>
+{% endblock %}

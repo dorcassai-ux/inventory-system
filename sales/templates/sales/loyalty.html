@@ -1,0 +1,78 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Loyalty Program - Inventory Management System{% endblock %}
+
+{% block role_name %}sales{% endblock %}
+{% block role_display %}Salesperson{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #0277bd;
+    --role-accent: #ff7043;
+    --role-primary-rgb: 2, 119, 189;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Salesperson{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_sales.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="dashboard-card">
+        <div class="dashboard-card-header">
+            <h5 class="dashboard-card-title mb-0">
+                <i class="fas fa-gift me-2"></i>Loyalty Program
+            </h5>
+        </div>
+        
+        {% if loyalty_customers %}
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Customer</th>
+                        <th>Points</th>
+                        <th>Total Purchases</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for customer in loyalty_customers %}
+                    <tr>
+                        <td>{{ customer.name }}</td>
+                        <td>{{ customer.points }}</td>
+                        <td>GH₵ {{ customer.total_purchases|floatformat:2 }}</td>
+                        <td>
+                            {% if customer.points >= 1000 %}
+                                <span class="badge bg-success">Gold</span>
+                            {% elif customer.points >= 500 %}
+                                <span class="badge bg-warning">Silver</span>
+                            {% else %}
+                                <span class="badge bg-info">Bronze</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <button class="btn btn-sm btn-outline-primary">
+                                <i class="fas fa-gift"></i> Redeem
+                            </button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="alert alert-info text-center">
+            <i class="fas fa-info-circle me-2"></i>No loyalty customers found.
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

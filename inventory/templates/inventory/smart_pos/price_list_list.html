@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Price Lists - Admin - Inventory{% endblock %}
+{% block role_name %}admin{% endblock %}
+{% block role_display %}Administrator{% endblock %}
+{% block sidebar_title %}System Admin{% endblock %}
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-tags me-2"></i>Price Lists</h2>
+        <a href="{% url 'mm_admin_price_list_add' %}" class="btn btn-primary"><i class="fas fa-plus me-2"></i>Add Price List</a>
+    </div>
+    <div class="card mb-3">
+        <div class="card-body py-2">
+            <form method="get" action="{% url 'mm_admin_price_list_list' %}" class="row g-2 align-items-end">
+                <div class="col-auto">
+                    <label class="form-label small mb-0">Filter</label>
+                    <input type="text" name="search" class="form-control form-control-sm" value="{{ search }}" placeholder="Name...">
+                </div>
+                <div class="col-auto">
+                    <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+                    <a href="{% url 'mm_admin_price_list_list' %}" class="btn btn-sm btn-outline-secondary">Clear</a>
+                </div>
+            </form>
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-body">
+            <p class="text-muted small">Markup % is set at product creation only, not here. Min quantity is used at POS (e.g. wholesale tier).</p>
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Min quantity</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for pl in price_lists %}
+                        <tr>
+                            <td>{{ pl.name }}</td>
+                            <td>{{ pl.min_quantity|default:"—" }}</td>
+                            <td>
+                                <a href="{% url 'mm_admin_price_list_view' pl.pk %}" class="btn btn-sm btn-outline-info me-1">View</a>
+                                <a href="{% url 'mm_admin_price_list_edit' pl.pk %}" class="btn btn-sm btn-outline-primary me-1">Edit</a>
+                                <form method="post" action="{% url 'mm_admin_price_list_delete' pl.pk %}" class="d-inline" onsubmit="return confirm('Delete \u201C{{ pl.name }}\u201D? Past transactions are not changed.');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="3" class="text-center text-muted">No price lists. Add one above.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if price_lists.paginator.num_pages > 1 %}
+            <nav class="mt-3">
+                <ul class="pagination pagination-sm mb-0">
+                    {% if price_lists.has_previous %}
+                    <li class="page-item"><a class="page-link" href="?page={{ price_lists.previous_page_number }}{% if search %}&search={{ search|urlencode }}{% endif %}">Previous</a></li>
+                    {% endif %}
+                    <li class="page-item disabled"><span class="page-link">Page {{ price_lists.number }} of {{ price_lists.paginator.num_pages }}</span></li>
+                    {% if price_lists.has_next %}
+                    <li class="page-item"><a class="page-link" href="?page={{ price_lists.next_page_number }}{% if search %}&search={{ search|urlencode }}{% endif %}">Next</a></li>
+                    {% endif %}
+                </ul>
+            </nav>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

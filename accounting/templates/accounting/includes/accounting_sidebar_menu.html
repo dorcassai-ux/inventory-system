@@ -1,0 +1,11 @@
+{% comment %}
+Accounting sidebar menu – all pages under accounting use this.
+Order: Dashboard | Revenue | Expenses | Payroll | VAT Returns | P&L Statements | Receivables Aging | Payment Allocation | Payables Aging | Tax Management
+{% endcomment %}
+<li><a href="{% url 'accounting_index' %}" class="{% if request.resolver_match.url_name == 'accounting_index' %}active{% endif %}"><i class="fas fa-tachometer-alt"></i><span>Dashboard</span></a></li>
+<li><a href="{% url 'revenue_list' %}" class="{% if request.resolver_match.url_name == 'revenue_list' %}active{% endif %}"><i class="fas fa-coins"></i><span>Revenue</span></a></li>
+<li><a href="{% url 'expense_list' %}" class="{% if request.resolver_match.url_name == 'expense_list' or request.resolver_match.url_name == 'expense_add' or request.resolver_match.url_name == 'expense_edit' or request.resolver_match.url_name == 'expense_approve' or request.resolver_match.url_name == 'expense_categories' or request.resolver_match.url_name == 'create_expense_category' or request.resolver_match.url_name == 'edit_expense_category' or request.resolver_match.url_name == 'delete_expense_category' %}active{% endif %}"><i class="fas fa-file-invoice-dollar"></i><span>Expenses</span></a></li>
+<li><a href="{% url 'pl_statement' %}" class="{% if request.resolver_match.url_name == 'pl_statement' %}active{% endif %}"><i class="fas fa-chart-pie"></i><span>P&L Statements</span></a></li>
+<li><a href="{% url 'accounting_reports' %}" class="{% if request.resolver_match.url_name == 'accounting_reports' %}active{% endif %}"><i class="fas fa-file-export"></i><span>Reports</span></a></li>
+{% comment %}Temporarily hidden during mini-system simplification; keep endpoints for later restore.
+Payroll, VAT/GRA, Supplier Invoices, Aging and Allocation, Tax Management.{% endcomment %}

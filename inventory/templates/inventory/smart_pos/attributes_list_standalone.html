@@ -1,0 +1,142 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Attributes - Admin - Inventory{% endblock %}
+{% block role_name %}admin{% endblock %}
+{% block role_display %}Administrator{% endblock %}
+{% block sidebar_title %}System Admin{% endblock %}
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-list-ul me-2"></i>Attributes</h2>
+        <a href="{% url 'mm_admin_attribute_add_standalone' %}" class="btn btn-primary"><i class="fas fa-plus me-2"></i>Add Attribute</a>
+    </div>
+    <div class="card mb-4">
+        <div class="card-body py-2">
+            <form method="get" action="{% url 'mm_admin_attributes_list' %}" id="attrFilterForm" class="row g-2 align-items-end">
+                <div class="col-auto">
+                    <label class="form-label small mb-0">Category</label>
+                    <select name="category" id="categorySelect" class="form-select form-select-sm">
+                        <option value="">— All —</option>
+                        {% for c in root_categories %}
+                        <option value="{{ c.pk }}" {% if selected_category_id == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-auto" id="subcategoryWrap" style="display: none;">
+                    <label class="form-label small mb-0">Subcategory</label>
+                    <select name="subcategory" id="subcategorySelect" class="form-select form-select-sm">
+                        <option value="">— All —</option>
+                    </select>
+                </div>
+                <div class="col-auto">
+                    <label class="form-label small mb-0">Search</label>
+                    <input type="text" name="search" class="form-control form-control-sm" value="{{ search }}" placeholder="Name or category...">
+                </div>
+                <div class="col-auto">
+                    <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+                    <a href="{% url 'mm_admin_attributes_list' %}" class="btn btn-sm btn-outline-secondary">Clear</a>
+                </div>
+            </form>
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-body">
+            <h5 class="card-title">All attributes</h5>
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Category</th>
+                            <th>Order</th>
+                            <th>Name</th>
+                            <th>Control type</th>
+                            <th>Values accepted</th>
+                            <th>Required</th>
+                            <th>Options (dropdown)</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for a in attributes %}
+                        <tr>
+                            <td>{{ a.category.name }}{% if a.category.parent %} <small class="text-muted">({{ a.category.parent.name }})</small>{% endif %}</td>
+                            <td>{{ a.display_order }}</td>
+                            <td>{{ a.name }}</td>
+                            <td>{{ a.get_type_display }}</td>
+                            <td>{{ a.get_value_type_display|default:"—" }}</td>
+                            <td>{% if a.is_required %}<span class="badge bg-warning">Yes</span>{% else %}No{% endif %}</td>
+                            <td>
+                                {% if a.type == 'dropdown' %}
+                                <a href="{% url 'mm_admin_attribute_options_list' a.category_id a.pk %}">Options ({{ a.options.count }})</a>
+                                {% else %}—{% endif %}
+                            </td>
+                            <td>
+                                <a href="{% url 'mm_admin_attribute_edit_standalone' a.pk %}" class="btn btn-sm btn-outline-primary me-1">Edit</a>
+                                <form method="post" action="{% url 'mm_admin_attribute_delete' a.category_id a.pk %}" class="d-inline" onsubmit="return confirm('Delete this attribute and its options?');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="8" class="text-center text-muted">No attributes. Use filter above or Add Attribute.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if attributes.paginator.num_pages > 1 %}
+            <nav class="mt-3">
+                <ul class="pagination pagination-sm mb-0">
+                    {% if attributes.has_previous %}
+                    <li class="page-item"><a class="page-link" href="?page={{ attributes.previous_page_number }}{% if selected_category_id %}&category={{ selected_category_id }}{% endif %}{% if selected_subcategory_id %}&subcategory={{ selected_subcategory_id }}{% endif %}{% if search %}&search={{ search|urlencode }}{% endif %}">Previous</a></li>
+                    {% endif %}
+                    <li class="page-item disabled"><span class="page-link">Page {{ attributes.number }} of {{ attributes.paginator.num_pages }}</span></li>
+                    {% if attributes.has_next %}
+                    <li class="page-item"><a class="page-link" href="?page={{ attributes.next_page_number }}{% if selected_category_id %}&category={{ selected_category_id }}{% endif %}{% if selected_subcategory_id %}&subcategory={{ selected_subcategory_id }}{% endif %}{% if search %}&search={{ search|urlencode }}{% endif %}">Next</a></li>
+                    {% endif %}
+                </ul>
+            </nav>
+            {% endif %}
+        </div>
+    </div>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var categorySelect = document.getElementById('categorySelect');
+    var subcategoryWrap = document.getElementById('subcategoryWrap');
+    var subcategorySelect = document.getElementById('subcategorySelect');
+    var selectedCategoryId = '{{ selected_category_id|default:"" }}';
+    var selectedSubcategoryId = '{{ selected_subcategory_id|default:"" }}';
+
+    function loadSubcategories(parentId) {
+        if (!parentId) {
+            subcategoryWrap.style.display = 'none';
+            subcategorySelect.innerHTML = '<option value="">— All —</option>';
+            return;
+        }
+        fetch('/inventory/api/subcategories-by-parent/' + parentId + '/')
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                subcategorySelect.innerHTML = '<option value="">— All —</option>';
+                (data.subcategories || []).forEach(function(s) {
+                    var opt = document.createElement('option');
+                    opt.value = s.id;
+                    opt.textContent = s.name;
+                    if (String(s.id) === selectedSubcategoryId) opt.selected = true;
+                    subcategorySelect.appendChild(opt);
+                });
+                subcategoryWrap.style.display = data.subcategories && data.subcategories.length ? 'block' : 'none';
+            })
+            .catch(function() { subcategoryWrap.style.display = 'none'; });
+    }
+
+    categorySelect.addEventListener('change', function() { loadSubcategories(this.value); });
+    if (selectedCategoryId) loadSubcategories(selectedCategoryId);
+});
+</script>
+{% endblock %}

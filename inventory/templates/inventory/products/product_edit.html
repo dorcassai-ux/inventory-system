@@ -1,0 +1,621 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Edit {{ product.name }} - Inventory Management System{% endblock %}
+
+{% block role_name %}stock{% endblock %}
+{% block role_display %}Stock Keeper{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #e65100;
+    --role-accent: #c8e6c9;
+    --role-primary-rgb: 230, 81, 0;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Stock Keeper{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_stock.html' %}
+{% endblock %}
+
+{% block alerts_list %}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-edit me-2"></i>Edit Product</h2>
+        <div class="btn-group">
+            <a href="{% url 'product_detail' product.id %}" class="btn btn-secondary">
+                <i class="fas fa-arrow-left me-2"></i>Back
+            </a>
+            <a href="{% url 'product_list' %}" class="btn btn-outline-secondary">
+                <i class="fas fa-list me-2"></i>Back to Products
+            </a>
+        </div>
+    </div>
+
+    <!-- Duplicate Warning Alert -->
+    <div id="duplicateWarning" class="alert alert-warning d-none mb-3">
+        <i class="fas fa-exclamation-triangle me-2"></i>
+        <strong>Duplicate Detection:</strong> Similar products found. Change the product name to continue; other fields will stay disabled until the name is unique.
+        <ul id="duplicateList" class="mb-0 mt-2"></ul>
+    </div>
+
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0">Product Information</h5>
+                </div>
+                <div class="card-body">
+                    <form method="post" id="productForm">
+                        {% csrf_token %}
+
+                        <div class="row g-3">
+                            <div class="col-md-12">
+                                <label class="form-label">Product Name <span class="text-danger">*</span></label>
+                                {{ form.name }}
+                                {% if form.name.errors %}
+                                    <div class="text-danger small">{{ form.name.errors }}</div>
+                                {% endif %}
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label">Barcode</label>
+                                {{ form.barcode }}
+                                {% if form.barcode.errors %}
+                                    <div class="text-danger small">{{ form.barcode.errors }}</div>
+                                {% endif %}
+                                <small class="text-muted">Read-only for data integrity.</small>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">SKU</label>
+                                {{ form.sku }}
+                                <small class="text-muted">Read-only for data integrity.</small>
+                                {% if form.sku.errors %}
+                                    <div class="text-danger small">{{ form.sku.errors }}</div>
+                                {% endif %}
+                            </div>
+
+                            <div class="col-md-4">
+                                <label class="form-label">Category <span class="text-danger">*</span></label>
+                                <select id="parentCategorySelect" class="form-select" required>
+                                    <option value="">— Select category —</option>
+                                    {% for c in root_categories %}
+                                    <option value="{{ c.pk }}" {% if c.pk == selected_root_id %}selected{% endif %}>{{ c.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-4" id="subcategoryWrap" style="{% if subcategories_for_edit %}display: block;{% else %}display: none;{% endif %}">
+                                <label class="form-label">Subcategory</label>
+                                <select id="subcategorySelect" class="form-select">
+                                    <option value="">— None —</option>
+                                    {% for s in subcategories_for_edit %}
+                                    <option value="{{ s.id }}" {% if product.category_id == s.id %}selected{% endif %}>{{ s.name }}</option>
+                                    {% endfor %}
+                                </select>
+                                <small class="text-muted">Shown only when category has subcategories.</small>
+                            </div>
+                            <input type="hidden" name="category" id="effectiveCategoryId" value="{{ product.category_id }}">
+                            <input type="hidden" name="brand" value="{{ product.brand|default:'' }}">
+                            <input type="hidden" name="subcategory" value="{{ product.subcategory|default:'' }}">
+                            <div class="col-md-12">
+                                <label class="form-label">Description</label>
+                                {{ form.description }}
+                                {% if form.description.errors %}
+                                    <div class="text-danger small">{{ form.description.errors }}</div>
+                                {% endif %}
+                            </div>
+                            {% if category_attrs_with_values %}
+                            <div class="col-md-12" id="categoryAttributesWrap">
+                                <h6 class="mb-2">Category attributes (shared catalog rules)</h6>
+                                <small class="text-muted d-block mb-2">These fields appear only when the selected category has attribute rules. Some products can have none.</small>
+                                {% for attr, code_key, value in category_attrs_with_values %}
+                                <div class="mb-2">
+                                    <label class="form-label">{{ attr.name }}{% if attr.is_required %} <span class="text-danger">*</span>{% endif %}</label>
+                                    <input type="text" name="attr_{{ code_key }}" class="form-control" value="{{ value }}" placeholder="{{ attr.name }}">
+                                </div>
+                                {% endfor %}
+                            </div>
+                            {% endif %}
+                            <div class="col-md-12" id="customAttributesWrap">
+                                <h6 class="mb-2">Custom attributes <span class="text-muted small fw-normal">(optional — only this product; not in the shared catalog)</span></h6>
+                                <div id="customAttributesRows">
+                                    {% for row in product_custom_attributes %}
+                                    <div class="row g-2 mb-2 align-items-end custom-attr-row">
+                                        <div class="col-md-5"><input type="text" name="custom_attr_name" class="form-control form-control-sm" placeholder="Name" maxlength="200" value="{{ row.name }}"></div>
+                                        <div class="col-md-6"><input type="text" name="custom_attr_value" class="form-control form-control-sm" placeholder="Value" maxlength="500" value="{{ row.value }}"></div>
+                                        <div class="col-md-1"><button type="button" class="btn btn-outline-danger btn-sm w-100 remove-custom-attr" title="Remove" aria-label="Remove">&times;</button></div>
+                                    </div>
+                                    {% empty %}
+                                    <div class="row g-2 mb-2 align-items-end custom-attr-row">
+                                        <div class="col-md-5"><input type="text" name="custom_attr_name" class="form-control form-control-sm" placeholder="Name" maxlength="200"></div>
+                                        <div class="col-md-6"><input type="text" name="custom_attr_value" class="form-control form-control-sm" placeholder="Value" maxlength="500"></div>
+                                        <div class="col-md-1"><button type="button" class="btn btn-outline-danger btn-sm w-100 remove-custom-attr" title="Remove" aria-label="Remove">&times;</button></div>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                                <button type="button" class="btn btn-outline-secondary btn-sm" id="addCustomAttrRow"><i class="fas fa-plus me-1"></i>Add custom attribute</button>
+                            </div>
+                        </div>
+
+                        <hr class="my-4">
+
+                        <h6 class="mb-3">Units &amp; conversion <span class="text-muted">(Stock is always stored in base unit)</span></h6>
+                        <p class="text-muted small mb-3">Stock is stored in the base unit you select. Conversion defines how many base units are in one bulk unit (e.g. 24 can per crate).</p>
+                        <div class="row g-3">
+                            {% if form.base_unit %}
+                            <div class="col-md-3">
+                                <label class="form-label">Base unit <span class="text-danger">*</span></label>
+                                {{ form.base_unit }}
+                                {% if form.base_unit.errors %}
+                                    <div class="text-danger small">{{ form.base_unit.errors }}</div>
+                                {% endif %}
+                                <small class="text-muted">Required; stock is tracked in this unit</small>
+                            </div>
+                            {% endif %}
+                            <div class="col-md-3">
+                                <label class="form-label">Bulk unit (box, carton, etc.) <span class="text-danger">*</span></label>
+                                {{ form.bulk_unit }}
+                                {% if form.bulk_unit.errors %}
+                                    <div class="text-danger small">{{ form.bulk_unit.errors }}</div>
+                                {% endif %}
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">{{ form.conversion_factor.label }} <span class="text-danger">*</span></label>
+                                {{ form.conversion_factor }}
+                                {% if form.conversion_factor.help_text %}
+                                    <small class="text-muted">{{ form.conversion_factor.help_text }}</small>
+                                {% endif %}
+                                {% if form.conversion_factor.errors %}
+                                    <div class="text-danger small">{{ form.conversion_factor.errors }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <hr class="my-4">
+
+                        <div class="alert alert-info">
+                            Set percentage for selling price for retail, and wholesaler.
+                        </div>
+                        {% if price_lists %}
+                        <h6 class="mb-2">Price lists — view all and enter markup %</h6>
+                        <p class="text-muted small mb-2">Selling price = cost × (1 + markup%/100). Enter percentage in the textbox for each price list.</p>
+                        <div class="table-responsive mb-3">
+                            <table class="table table-sm table-bordered">
+                                <thead>
+                                    <tr><th>Price list</th><th>Markup %</th></tr>
+                                </thead>
+                                <tbody>
+                                    {% for pl in price_lists %}
+                                    <tr>
+                                        <td>{{ pl.name }}</td>
+                                        <td>
+                                            <input type="number" name="pl_{{ pl.id }}_markup" class="form-control form-control-sm" step="0.01" min="0" placeholder="e.g. 25"
+                                                   value="{% if pl.markup_percent is not None %}{{ pl.markup_percent }}{% endif %}">
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% endif %}
+
+                        <hr class="my-4">
+
+                        <h6 class="mb-3">Additional Settings</h6>
+                        <div class="row g-3">
+                            <div class="col-md-12">
+                                <p class="text-muted small mb-0">Sales tax is not stored on products. Configure VAT registration and rates under <strong>Sales → Business</strong> (admin); tax applies at POS checkout. Per-line taxable flag is set on the cart when selling.</p>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-check mt-4">
+                                    {{ form.has_expiry }}
+                                    <label class="form-check-label">Has Expiry Date</label>
+                                </div>
+                                {% if form.has_expiry.errors %}
+                                    <div class="text-danger small">{{ form.has_expiry.errors }}</div>
+                                {% endif %}
+                            </div>
+
+                            <div class="col-md-4">
+                                <label class="form-label">Shelf Life (days)</label>
+                                {{ form.shelf_life_days }}
+                                {% if form.shelf_life_days.errors %}
+                                    <div class="text-danger small">{{ form.shelf_life_days.errors }}</div>
+                                {% endif %}
+                                <small class="text-muted">If product has expiry</small>
+                            </div>
+
+                            <div class="col-md-4">
+                                <div class="form-check mt-4">
+                                    {{ form.requires_refrigeration }}
+                                    <label class="form-check-label">Requires Refrigeration</label>
+                                </div>
+                                {% if form.requires_refrigeration.errors %}
+                                    <div class="text-danger small">{{ form.requires_refrigeration.errors }}</div>
+                                {% endif %}
+                            </div>
+
+                            <div class="col-md-4">
+                                <div class="form-check mt-4">
+                                    {{ form.is_active }}
+                                    <label class="form-check-label">Active (Product is active and visible)</label>
+                                </div>
+                                {% if form.is_active.errors %}
+                                    <div class="text-danger small">{{ form.is_active.errors }}</div>
+                                {% endif %}
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-check mt-4">
+                                    {{ form.is_sellable }}
+                                    <label class="form-check-label">Sellable (available for sale at POS)</label>
+                                </div>
+                                {% if form.is_sellable.errors %}
+                                    <div class="text-danger small">{{ form.is_sellable.errors }}</div>
+                                {% endif %}
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-check mt-4">
+                                    {{ form.is_discontinued }}
+                                    <label class="form-check-label">Discontinued</label>
+                                </div>
+                                {% if form.is_discontinued.errors %}
+                                    <div class="text-danger small">{{ form.is_discontinued.errors }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <hr class="my-4">
+
+                        <div class="alert alert-warning">
+                            <strong>Product upload does not add stock.</strong> Use <strong>Stock Receiving</strong> to add quantities, batch numbers, and expiry dates.
+                        </div>
+
+                        <h6 class="mb-3">Inventory tracking (for Stock Receiving)</h6>
+                        <div class="row g-3">
+                            <div class="col-md-3">
+                                <div class="form-check mt-2">
+                                    {{ form.track_batch }}
+                                    <label class="form-check-label">{{ form.track_batch.label }}</label>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="form-check mt-2">
+                                    {{ form.track_expiry }}
+                                    <label class="form-check-label">{{ form.track_expiry.label }}</label>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="form-check mt-2">
+                                    {{ form.allow_serial }}
+                                    <label class="form-check-label">{{ form.allow_serial.label }}</label>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="form-check mt-2">
+                                    {{ form.allow_negative_stock }}
+                                    <label class="form-check-label">{{ form.allow_negative_stock.label }}</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <h6 class="mb-3 mt-3">Stock level thresholds (bulk unit)</h6>
+                        <div class="row g-3">
+                            <div class="col-md-3">
+                                <label class="form-label">Current stock (read-only)</label>
+                                <input type="text" class="form-control" value="{{ product_retail_stock|floatformat:2 }}" readonly disabled>
+                                <small class="text-muted">From movements; use Stock Receiving or Adjustment to change</small>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Min Stock Level (bulk unit)</label>
+                                {{ form.min_stock_level }}
+                                {% if form.min_stock_level.errors %}
+                                    <div class="text-danger small">{{ form.min_stock_level.errors }}</div>
+                                {% endif %}
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Max Stock Level (bulk unit)</label>
+                                {{ form.max_stock_level }}
+                                {% if form.max_stock_level.errors %}
+                                    <div class="text-danger small">{{ form.max_stock_level.errors }}</div>
+                                {% endif %}
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label">Reorder Point (bulk unit)</label>
+                                {{ form.reorder_point }}
+                                {% if form.reorder_point.errors %}
+                                    <div class="text-danger small">{{ form.reorder_point.errors }}</div>
+                                {% endif %}
+                                <small class="text-muted">When to reorder</small>
+                            </div>
+                        </div>
+
+                        <hr class="my-3">
+
+                        <h6 class="mb-3">Storage location (bulk unit)</h6>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Minimum (bulk unit) in Storage location</label>
+                                {{ form.min_warehouse_boxes }}
+                                {% if form.min_warehouse_boxes.errors %}
+                                    <div class="text-danger small">{{ form.min_warehouse_boxes.errors }}</div>
+                                {% endif %}
+                                <small class="text-muted">When to reorder from supplier</small>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Maximum (bulk unit) in Storage location</label>
+                                {{ form.max_warehouse_boxes }}
+                                {% if form.max_warehouse_boxes.errors %}
+                                    <div class="text-danger small">{{ form.max_warehouse_boxes.errors }}</div>
+                                {% endif %}
+                                <small class="text-muted">Storage location capacity limit</small>
+                            </div>
+                        </div>
+
+                        <hr class="my-3">
+
+                        <h6 class="mb-3">Stock section (base unit)</h6>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Minimum (base unit) in Stock section</label>
+                                {{ form.min_shelf_pieces }}
+                                {% if form.min_shelf_pieces.errors %}
+                                    <div class="text-danger small">{{ form.min_shelf_pieces.errors }}</div>
+                                {% endif %}
+                                <small class="text-muted">When stock section needs restocking</small>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Maximum (base unit) in Stock section</label>
+                                {{ form.max_shelf_pieces }}
+                                {% if form.max_shelf_pieces.errors %}
+                                    <div class="text-danger small">{{ form.max_shelf_pieces.errors }}</div>
+                                {% endif %}
+                                <small class="text-muted">Stock section capacity limit</small>
+                            </div>
+                            <div class="col-md-12">
+                                <div class="form-check">
+                                    {{ form.is_active }}
+                                    <label class="form-check-label">Active (Product is active and visible)</label>
+                                </div>
+                                {% if form.is_active.errors %}
+                                    <div class="text-danger small">{{ form.is_active.errors }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <div class="mt-4">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-save me-2"></i>Update Product
+                            </button>
+                            <a href="{% url 'product_detail' product.id %}" class="btn btn-secondary">
+                                <i class="fas fa-times me-2"></i>Cancel
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header bg-light">
+                    <h6 class="mb-0">Help & Tips</h6>
+                </div>
+                <div class="card-body">
+                    <ul class="list-unstyled mb-0">
+                        <li class="mb-2">
+                            <i class="fas fa-info-circle text-primary me-2"></i>
+                            <strong>Barcode:</strong> Read-only on edit for data integrity.
+                        </li>
+                        <li class="mb-2">
+                            <i class="fas fa-info-circle text-primary me-2"></i>
+                            <strong>Pricing:</strong> Cost price is what you pay; retail is what customers pay
+                        </li>
+                        <li class="mb-2">
+                            <i class="fas fa-info-circle text-primary me-2"></i>
+                            <strong>Stock Levels:</strong> System will alert when stock falls below minimum
+                        </li>
+                        <li class="mb-2">
+                            <i class="fas fa-info-circle text-primary me-2"></i>
+                            <strong>Duplicate Check:</strong> System will warn if similar products exist
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="card mt-4">
+                <div class="card-header bg-light">
+                    <h6 class="mb-0">Actions</h6>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <small class="text-muted d-block">Current Stock</small>
+                        <strong>{{ product_retail_stock|floatformat:2 }} {{ product.get_base_unit_display }}</strong>
+                        <br><small class="text-muted">({{ product.bulk_stock|floatformat:2 }} {{ product.get_bulk_unit_display }})</small>
+                    </div>
+                    <div class="d-grid gap-2">
+                        <a href="{% url 'product_detail' product.id %}" class="btn btn-outline-info btn-sm">
+                            <i class="fas fa-eye me-2"></i>View Details
+                        </a>
+                        <a href="{% url 'direct_stock_receiving' %}" class="btn btn-outline-success btn-sm">
+                            <i class="fas fa-box me-2"></i>Receive Stock
+                        </a>
+                        {% if product.is_active %}
+                        <button type="button" class="btn btn-outline-danger btn-sm" onclick="archiveProduct({{ product.id }}, '{{ product.name|escapejs }}')">
+                            <i class="fas fa-archive me-2"></i>Archive Product
+                        </button>
+                        {% else %}
+                        <button type="button" class="btn btn-outline-success btn-sm" onclick="restoreProduct({{ product.id }}, '{{ product.name|escapejs }}')">
+                            <i class="fas fa-undo me-2"></i>Restore Product
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Archive/Restore Modals -->
+<div class="modal fade" id="archiveModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Archive Product</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to archive <strong id="archiveProductName"></strong>?</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <form method="post" action="" id="archiveForm" style="display: inline;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger">Archive</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="restoreModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Restore Product</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to restore <strong id="restoreProductName"></strong>?</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <form method="post" action="" id="restoreForm" style="display: inline;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-success">Restore</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const nameField = document.getElementById('id_name');
+    const duplicateWarning = document.getElementById('duplicateWarning');
+    const duplicateList = document.getElementById('duplicateList');
+    const productId = {{ product.id }};
+    const productBarcode = '{{ product.barcode|default:""|escapejs }}';
+
+    function checkDuplicates() {
+        const name = nameField?.value.trim();
+        if (!name) {
+            duplicateWarning.classList.add('d-none');
+            return;
+        }
+        const formData = new FormData();
+        formData.append('name', name);
+        formData.append('barcode', productBarcode);
+        formData.append('product_id', productId);
+        formData.append('csrfmiddlewaretoken', document.querySelector('[name=csrfmiddlewaretoken]').value);
+        fetch('{% url "product_duplicate_check" %}', { method: 'POST', body: formData })
+            .then(r => r.json())
+            .then(data => {
+                if (data.has_duplicates) {
+                    duplicateList.innerHTML = data.duplicates.map(dup =>
+                        '<li><a href="/inventory/products/' + dup.id + '/">' + dup.name + (dup.barcode ? ' (Barcode: ' + dup.barcode + ')' : '') + '</a></li>'
+                    ).join('');
+                    duplicateWarning.classList.remove('d-none');
+                } else {
+                    duplicateWarning.classList.add('d-none');
+                }
+            })
+            .catch(err => console.error('Error:', err));
+    }
+    if (nameField) nameField.addEventListener('blur', checkDuplicates);
+
+    function archiveProduct(pid, productName) {
+        document.getElementById('archiveProductName').textContent = productName;
+        document.getElementById('archiveForm').action = '/inventory/products/' + pid + '/delete/';
+        new bootstrap.Modal(document.getElementById('archiveModal')).show();
+    }
+    function restoreProduct(pid, productName) {
+        document.getElementById('restoreProductName').textContent = productName;
+        document.getElementById('restoreForm').action = '/inventory/products/' + pid + '/restore/';
+        new bootstrap.Modal(document.getElementById('restoreModal')).show();
+    }
+
+    var parentCategorySelect = document.getElementById('parentCategorySelect');
+    var subcategorySelect = document.getElementById('subcategorySelect');
+    var subcategoryWrap = document.getElementById('subcategoryWrap');
+    var effectiveCategoryId = document.getElementById('effectiveCategoryId');
+
+    function setEffectiveCategory() {
+        if (!effectiveCategoryId) return;
+        var effective = (subcategorySelect && subcategorySelect.value) ? subcategorySelect.value : (parentCategorySelect && parentCategorySelect.value);
+        effectiveCategoryId.value = effective || '';
+    }
+
+    function loadSubcategories(parentId) {
+        if (!subcategorySelect || !subcategoryWrap) return;
+        subcategorySelect.innerHTML = '<option value="">— None —</option>';
+        subcategoryWrap.style.display = 'none';
+        effectiveCategoryId.value = parentId || '';
+        if (!parentId) return;
+        fetch('/inventory/api/subcategories-by-parent/' + parentId + '/')
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                (data.subcategories || []).forEach(function(s) {
+                    var opt = document.createElement('option');
+                    opt.value = s.id;
+                    opt.textContent = s.name;
+                    subcategorySelect.appendChild(opt);
+                });
+                subcategoryWrap.style.display = (data.subcategories && data.subcategories.length) ? 'block' : 'none';
+                setEffectiveCategory();
+            })
+            .catch(function() { setEffectiveCategory(); });
+    }
+
+    if (parentCategorySelect) {
+        parentCategorySelect.addEventListener('change', function() { loadSubcategories(this.value); });
+    }
+    if (subcategorySelect) {
+        subcategorySelect.addEventListener('change', setEffectiveCategory);
+    }
+
+    document.getElementById('productForm').addEventListener('submit', function() {
+        setEffectiveCategory();
+    });
+
+    (function () {
+        var rows = document.getElementById('customAttributesRows');
+        var addBtn = document.getElementById('addCustomAttrRow');
+        if (!rows || !addBtn) return;
+        function rowTemplate() {
+            var wrap = document.createElement('div');
+            wrap.className = 'row g-2 mb-2 align-items-end custom-attr-row';
+            wrap.innerHTML = '<div class="col-md-5"><input type="text" name="custom_attr_name" class="form-control form-control-sm" placeholder="Name" maxlength="200"></div>' +
+                '<div class="col-md-6"><input type="text" name="custom_attr_value" class="form-control form-control-sm" placeholder="Value" maxlength="500"></div>' +
+                '<div class="col-md-1"><button type="button" class="btn btn-outline-danger btn-sm w-100 remove-custom-attr" title="Remove" aria-label="Remove">&times;</button></div>';
+            return wrap;
+        }
+        addBtn.addEventListener('click', function () { rows.appendChild(rowTemplate()); });
+        rows.addEventListener('click', function (e) {
+            if (!e.target.closest('.remove-custom-attr')) return;
+            var row = e.target.closest('.custom-attr-row');
+            if (!row || rows.querySelectorAll('.custom-attr-row').length <= 1) {
+                row.querySelectorAll('input').forEach(function (inp) { inp.value = ''; });
+                return;
+            }
+            row.remove();
+        });
+    })();
+</script>
+{% endblock %}

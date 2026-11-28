@@ -1,0 +1,191 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Direct Received Stock (No PO) - Manager{% endblock %}
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Manager{% endblock %}
+{% block role_styles %}
+<style>:root { --role-primary: #1b5e20; --role-accent: #4dd0e1; --role-primary-rgb: 27, 94, 32; }</style>
+{% endblock %}
+{% block sidebar_title %}Store Manager{% endblock %}
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <h2 class="mb-0"><i class="fas fa-box-open me-2"></i>Direct receipts</h2>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{% url 'mm_direct_stock_receiving' %}" class="btn btn-primary"><i class="fas fa-plus me-2"></i>Receive stock</a>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-2 align-items-end">
+                <div class="col-md-8">
+                    <label class="form-label small">Search</label>
+                    <input type="text" name="search" class="form-control" placeholder="Receipt #, product, notes..." value="{{ search }}">
+                </div>
+                <div class="col-md-4">
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-search me-2"></i>Search</button>
+                    {% if search %}<a href="{% url 'mm_direct_received_list' %}" class="btn btn-outline-secondary">Clear</a>{% endif %}
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {% if pending_by_ref %}
+    <div class="card mb-4 border-warning">
+        <div class="card-header bg-warning bg-opacity-25"><strong>Pending</strong></div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Receipt #</th>
+                            <th>Product</th>
+                            <th class="text-end">Quantity</th>
+                            <th class="text-end">Cost/Unit</th>
+                            <th>Location</th>
+                            <th>Received By</th>
+                            <th>Date</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for ref_id, rows in pending_by_ref %}
+                        {% for rec in rows %}
+                        <tr>
+                            {% if forloop.first %}
+                            <td rowspan="{{ rows|length }}"><code>{{ ref_id }}</code></td>
+                            {% endif %}
+                            <td>{{ rec.product.name }}</td>
+                            <td class="text-end">{{ rec.quantity|floatformat:2 }} box</td>
+                            <td class="text-end">GH₵ {{ rec.cost_price|floatformat:2 }}</td>
+                            <td>{{ rec.to_location.name|default:"—" }}</td>
+                            <td>{{ rec.received_by.get_full_name|default:rec.received_by.username }}</td>
+                            <td>{{ rec.created_at|date:"M d, Y H:i" }}</td>
+                            {% if forloop.first %}
+                            <td rowspan="{{ rows|length }}">
+                                <a href="{% url 'mm_direct_received_approve' ref_id %}" class="btn btn-sm btn-success" onclick="return confirm('Approve this receipt? Stock will be added to inventory.');">
+                                    <i class="fas fa-check"></i> Approve
+                                </a>
+                                <a href="{% url 'mm_direct_received_reject' ref_id %}" class="btn btn-sm btn-danger ms-1">
+                                    <i class="fas fa-times"></i> Reject
+                                </a>
+                            </td>
+                            {% endif %}
+                        </tr>
+                        {% endfor %}
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="card">
+        <div class="card-header">Approved</div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Receipt #</th>
+                            <th>Product</th>
+                            <th class="text-end">Quantity</th>
+                            <th class="text-end">Cost/Unit</th>
+                            <th class="text-end">Total Cost</th>
+                            <th>Location</th>
+                            <th>Initiated By</th>
+                            <th>Date</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for m, approval in movements_with_status %}
+                        <tr>
+                            <td><code>{{ m.reference_id }}</code></td>
+                            <td>{{ m.product.name }}</td>
+                            <td class="text-end">{{ m.quantity|floatformat:2 }} {{ m.get_unit_type_display }}</td>
+                            <td class="text-end">GH₵ {{ m.cost_per_unit|floatformat:2 }}</td>
+                            <td class="text-end">GH₵ {{ m.total_cost|floatformat:2 }}</td>
+                            <td>{{ m.to_location.name|default:"—" }}</td>
+                            <td>{{ m.created_by.get_full_name|default:m.created_by.username }}</td>
+                            <td>{{ m.created_at|date:"M d, Y H:i" }}</td>
+                            <td><span class="badge bg-success">Approved</span></td>
+                            <td>
+                                <button type="button" class="btn btn-sm btn-outline-info" data-bs-toggle="modal" data-bs-target="#detailModal" data-ref-id="{{ m.reference_id }}" data-product="{{ m.product.name }}" data-qty="{{ m.quantity }}" data-unit="{{ m.get_unit_type_display }}" data-cost="{{ m.cost_per_unit }}" data-total="{{ m.total_cost }}" data-location="{{ m.to_location.name|default:'—' }}" data-initiated="{{ m.created_by.get_full_name|default:m.created_by.username }}" data-date="{{ m.created_at|date:'M d, Y H:i' }}" data-notes="{{ m.notes|default:'' }}">
+                                    <i class="fas fa-eye"></i> View
+                                </button>
+                                <a href="{% url 'mm_receipt_print' m.reference_id %}" class="btn btn-sm btn-outline-secondary ms-1" target="_blank"><i class="fas fa-print"></i></a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="10" class="text-center text-muted py-4">No approved direct receipts.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Detail Modal -->
+<div class="modal fade" id="detailModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Direct Received Details - <span id="detailRefId"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p><strong>Product:</strong> <span id="detailProduct"></span></p>
+                <p><strong>Quantity:</strong> <span id="detailQty"></span> <span id="detailUnit"></span></p>
+                <p><strong>Cost/Unit:</strong> GH₵ <span id="detailCost"></span></p>
+                <p><strong>Total Cost:</strong> GH₵ <span id="detailTotal"></span></p>
+                <p><strong>Location:</strong> <span id="detailLocation"></span></p>
+                <p><strong>Initiated By:</strong> <span id="detailInitiated"></span></p>
+                <p><strong>Date:</strong> <span id="detailDate"></span></p>
+                <p id="detailNotesRow" style="display:none;"><strong>Notes:</strong> <span id="detailNotes"></span></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var modal = document.getElementById('detailModal');
+    if (modal) {
+        modal.addEventListener('show.bs.modal', function(ev) {
+            var btn = ev.relatedTarget;
+            if (btn && btn.dataset.refId) {
+                document.getElementById('detailRefId').textContent = btn.dataset.refId || '';
+                document.getElementById('detailProduct').textContent = btn.dataset.product || '';
+                document.getElementById('detailQty').textContent = btn.dataset.qty || '';
+                document.getElementById('detailUnit').textContent = btn.dataset.unit || '';
+                document.getElementById('detailCost').textContent = btn.dataset.cost || '';
+                document.getElementById('detailTotal').textContent = btn.dataset.total || '';
+                document.getElementById('detailLocation').textContent = btn.dataset.location || '—';
+                document.getElementById('detailInitiated').textContent = btn.dataset.initiated || '';
+                document.getElementById('detailDate').textContent = btn.dataset.date || '';
+                var notes = btn.dataset.notes || '';
+                var notesRow = document.getElementById('detailNotesRow');
+                if (notes) {
+                    document.getElementById('detailNotes').textContent = notes;
+                    notesRow.style.display = 'block';
+                } else {
+                    notesRow.style.display = 'none';
+                }
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

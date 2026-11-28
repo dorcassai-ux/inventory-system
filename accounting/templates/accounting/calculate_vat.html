@@ -1,0 +1,121 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Calculate VAT - Store Back Office - Inventory Management System{% endblock %}
+
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Back Office{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #4a148c;
+    --role-accent: #a5f3fc;
+    --role-primary-rgb: 74, 20, 140;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Store Back Office{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-calculator me-2"></i>Calculate VAT</h2>
+        <a href="{% url 'tax_management' %}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Back to Tax Management
+        </a>
+    </div>
+
+    <div class="row">
+        <div class="col-md-8 offset-md-2">
+            <div class="dashboard-card">
+                <div class="dashboard-card-header">
+                    <h5 class="dashboard-card-title mb-0">
+                        <i class="fas fa-calculator me-2"></i>VAT Calculation Form
+                    </h5>
+                </div>
+                
+                <div class="alert alert-info mt-3">
+                    <i class="fas fa-info-circle me-2"></i>
+                    <strong>Instructions:</strong> Select the period for which you want to calculate VAT. 
+                    The system will calculate output VAT (from sales) and input VAT (from purchases) for the selected period.
+                </div>
+
+                <form method="post" class="mt-4">
+                    {% csrf_token %}
+                    
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="{{ form.period_start.id_for_label }}" class="form-label">
+                                {{ form.period_start.label }} <span class="text-danger">*</span>
+                            </label>
+                            {{ form.period_start }}
+                            {% if form.period_start.errors %}
+                                <div class="text-danger small mt-1">{{ form.period_start.errors }}</div>
+                            {% endif %}
+                            {% if form.period_start.help_text %}
+                                <small class="form-text text-muted">{{ form.period_start.help_text }}</small>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label for="{{ form.period_end.id_for_label }}" class="form-label">
+                                {{ form.period_end.label }} <span class="text-danger">*</span>
+                            </label>
+                            {{ form.period_end }}
+                            {% if form.period_end.errors %}
+                                <div class="text-danger small mt-1">{{ form.period_end.errors }}</div>
+                            {% endif %}
+                            {% if form.period_end.help_text %}
+                                <small class="form-text text-muted">{{ form.period_end.help_text }}</small>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger mt-3">
+                            {{ form.non_field_errors }}
+                        </div>
+                    {% endif %}
+
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-end mt-4">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-calculator me-2"></i>Calculate VAT
+                        </button>
+                        <a href="{% url 'tax_management' %}" class="btn btn-secondary">
+                            <i class="fas fa-times me-2"></i>Cancel
+                        </a>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Quick Help Card -->
+            <div class="dashboard-card mt-4">
+                <div class="dashboard-card-header">
+                    <h5 class="dashboard-card-title mb-0">
+                        <i class="fas fa-question-circle me-2"></i>VAT Calculation Help
+                    </h5>
+                </div>
+                <div class="mt-3">
+                    <h6>What is VAT?</h6>
+                    <p>Value Added Tax (VAT) is a consumption tax placed on a product whenever value is added at each stage of the supply chain.</p>
+                    
+                    <h6 class="mt-3">Output VAT (Sales)</h6>
+                    <p>VAT collected on sales made to customers. This is the VAT you charge on your sales.</p>
+                    
+                    <h6 class="mt-3">Input VAT (Purchases)</h6>
+                    <p>VAT paid on purchases from suppliers. This is the VAT you pay on your purchases.</p>
+                    
+                    <h6 class="mt-3">Net VAT Payable</h6>
+                    <p class="mb-0">Net VAT Payable = Output VAT - Input VAT. If positive, you owe VAT to the tax authority. If negative, you may be eligible for a VAT refund.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

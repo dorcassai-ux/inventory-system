@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ employee.name }} - Payroll - Inventory Management System{% endblock %}
+{% block role_name %}{% if profile.is_admin %}admin{% elif profile.is_manager %}manager{% else %}accountant{% endif %}{% endblock %}
+{% block role_display %}{% if profile.is_admin %}Administrator{% elif profile.is_manager %}Store Manager{% else %}Accountant{% endif %}{% endblock %}
+{% block role_styles %}
+<style>:root { --role-primary: {% if profile.is_admin %}#1a237e{% elif profile.is_manager %}#1b5e20{% else %}#4a148c{% endif %}; --role-accent: {% if profile.is_admin %}#ffd700{% elif profile.is_manager %}#4dd0e1{% else %}#a5f3fc{% endif %}; }</style>
+{% endblock %}
+{% block sidebar_title %}Payroll{% endblock %}
+{% block sidebar_menu %}
+{% include 'payroll/includes/payroll_sidebar_menu.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <h2><i class="fas fa-user me-2"></i>Employee Details</h2>
+        <div>
+            <a href="{% url 'payroll:employee_list' %}" class="btn btn-outline-secondary me-1"><i class="fas fa-arrow-left me-1"></i>Back to list</a>
+            {% if profile.is_admin %}
+            <a href="{% url 'payroll:employee_edit' employee.pk %}" class="btn btn-primary"><i class="fas fa-edit me-1"></i>Edit</a>
+            {% endif %}
+            {% if profile.is_accountant and employee.is_active %}
+            <a href="{% url 'payroll:payment_create_for_employee' employee.pk %}" class="btn btn-success"><i class="fas fa-money-bill-wave me-1"></i>Pay Salary</a>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-5 mb-4">
+            <div class="card">
+                <div class="card-header"><strong>Profile</strong></div>
+                <div class="card-body">
+                    <table class="table table-borderless table-sm mb-0">
+                        <tr><th class="text-muted" style="width: 40%;">Employee ID</th><td>{{ employee.employee_id }}</td></tr>
+                        <tr><th class="text-muted">Name</th><td>{{ employee.name }}</td></tr>
+                        <tr><th class="text-muted">Position</th><td>{{ employee.position }}</td></tr>
+                        <tr><th class="text-muted">Department</th><td>{{ employee.department|default:"—" }}</td></tr>
+                        <tr><th class="text-muted">Hire Date</th><td>{{ employee.hire_date|date:"M d, Y" }}</td></tr>
+                        <tr><th class="text-muted">Status</th><td>{% if employee.is_active %}<span class="badge bg-success">Active</span>{% else %}<span class="badge bg-secondary">Inactive</span>{% endif %}</td></tr>
+                        <tr><th class="text-muted">Monthly Salary</th><td>GH₵ {{ employee.monthly_salary|floatformat:2 }}</td></tr>
+                        <tr><th class="text-muted">TIN</th><td>{{ employee.tin_number|default:"—" }}</td></tr>
+                        <tr><th class="text-muted">SSNIT</th><td>{{ employee.ssnit_number|default:"—" }}</td></tr>
+                        <tr><th class="text-muted">Bank</th><td>{{ employee.bank_name|default:"—" }}{% if employee.bank_account %} ({{ employee.bank_account }}){% endif %}</td></tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-7">
+            <div class="card">
+                <div class="card-header"><strong>Payment History</strong></div>
+                <div class="card-body table-responsive">
+                    <table class="table table-hover table-sm">
+                        <thead>
+                            <tr>
+                                <th>Payment ID</th>
+                                <th>Period</th>
+                                <th>Date</th>
+                                <th class="text-end">Net Pay</th>
+                                <th>Status</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for p in payments %}
+                            <tr>
+                                <td>{{ p.payment_id }}</td>
+                                <td>{{ p.payment_period }}</td>
+                                <td>{{ p.payment_date|date:"M d, Y" }}</td>
+                                <td class="text-end">GH₵ {{ p.net_pay|floatformat:2 }}</td>
+                                <td><span class="badge {% if p.status == 'paid' %}bg-success{% elif p.status == 'approved' %}bg-info{% elif p.status == 'draft' %}bg-secondary{% else %}bg-warning{% endif %}">{{ p.get_status_display }}</span></td>
+                                <td>
+                                    <a href="{% url 'payroll:payment_detail' p.pk %}" class="btn btn-sm btn-outline-primary">View</a>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="6" class="text-center text-muted">No payments yet.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

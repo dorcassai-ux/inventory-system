@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}VAT Returns - Store Back Office - Inventory Management System{% endblock %}
+
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Back Office{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #4a148c;
+    --role-accent: #a5f3fc;
+    --role-primary-rgb: 74, 20, 140;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Store Back Office{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <h2><i class="fas fa-file-invoice-dollar me-2"></i>VAT Returns</h2>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <a href="{% url 'gra_tax_compliance' %}" class="btn btn-outline-secondary">Tax process guide</a>
+            <a href="{% url 'vat_dashboard' %}" class="btn btn-dark">VAT dashboard</a>
+            <a href="{% url 'vat_return_generate' %}" class="btn btn-primary">
+                <i class="fas fa-calculator me-2"></i>Generate GRA VAT return
+            </a>
+            <a href="{% url 'vat_legacy_snapshots' %}" class="btn btn-outline-success">
+                <i class="fas fa-history me-1"></i>Legacy snapshots
+            </a>
+        </div>
+    </div>
+
+    <div class="alert alert-light border mb-4">
+        <strong>Simple view:</strong> use this page mainly for generated GRA VAT returns. Use <a href="{% url 'gra_tax_compliance' %}">Tax process guide</a> for step-by-step rules and <a href="{% url 'purchase_supplier_invoices' %}">Supplier invoices</a> to complete purchase evidence before filing.
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header">GRA VAT returns</div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Period</th>
+                            <th>Scope</th>
+                            <th class="text-end">Output VAT</th>
+                            <th class="text-end">Levies (NHIL/GETFund/other)</th>
+                            <th class="text-end">Input (inv.)</th>
+                            <th class="text-end">Input (exp.)</th>
+                            <th class="text-end">Net VAT</th>
+                            <th>Status</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for v in gra_vat_returns %}
+                        <tr>
+                            <td>{{ v.period_start|date:"M d" }} – {{ v.period_end|date:"M d, Y" }}</td>
+                            <td>{% if v.business %}{{ v.business.name }}{% else %}All{% endif %}</td>
+                            <td class="text-end">GH₵{{ v.output_vat|floatformat:2 }}</td>
+                            <td class="text-end small">NHIL GH₵{{ v.output_vat_nhil|floatformat:2 }}<br>GETF GH₵{{ v.output_vat_getfund|floatformat:2 }}<br>Other GH₵{{ v.output_levies_other|floatformat:2 }}</td>
+                            <td class="text-end">GH₵{{ v.input_vat_inventory|floatformat:2 }}</td>
+                            <td class="text-end">GH₵{{ v.input_vat_expenses|floatformat:2 }}</td>
+                            <td class="text-end"><strong>GH₵{{ v.net_vat_payable|floatformat:2 }}</strong></td>
+                            <td><span class="badge bg-secondary">{{ v.get_filing_status_display }}</span></td>
+                            <td><a href="{% url 'view_gra_vat_return' v.pk %}" class="btn btn-sm btn-outline-primary">View</a></td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="9" class="text-center text-muted">No GRA VAT returns. <a href="{% url 'vat_return_generate' %}">Generate one</a>.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if gra_vat_returns.paginator.num_pages > 1 %}
+            <nav class="mt-3" aria-label="GRA VAT return pages">
+                <ul class="pagination pagination-sm mb-0">
+                    {% if gra_vat_returns.has_previous %}
+                    <li class="page-item"><a class="page-link" href="?gra_page={{ gra_vat_returns.previous_page_number }}">Previous</a></li>
+                    {% endif %}
+                    <li class="page-item disabled"><span class="page-link">Page {{ gra_vat_returns.number }} of {{ gra_vat_returns.paginator.num_pages }}</span></li>
+                    {% if gra_vat_returns.has_next %}
+                    <li class="page-item"><a class="page-link" href="?gra_page={{ gra_vat_returns.next_page_number }}">Next</a></li>
+                    {% endif %}
+                </ul>
+            </nav>
+            {% endif %}
+        </div>
+    </div>
+
+</div>
+{% endblock %}
+
+

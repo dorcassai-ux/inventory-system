@@ -1,0 +1,343 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Open Cash Drawer - Inventory Management System{% endblock %}
+
+{% block role_name %}sales{% endblock %}
+{% block role_display %}Salesperson{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #0277bd;
+    --role-accent: #ff7043;
+    --role-primary-rgb: 2, 119, 189;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Salesperson{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_sales.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row justify-content-center">
+        <div class="col-md-6">
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                    <h4 class="mb-0">
+                        <i class="fas fa-unlock me-2"></i>Open Cash Drawer
+                    </h4>
+                    <a href="{% url 'dashboard' %}" class="btn btn-light btn-sm">
+                        <i class="fas fa-arrow-left me-2"></i>Back
+                    </a>
+                </div>
+                <div class="card-body">
+                    <form method="post">
+                        {% csrf_token %}
+                        <div class="mb-3">
+                            <label for="{{ form.opening_float.id_for_label }}" class="form-label">
+                                <strong>Opening Float (GH₵)</strong> <span class="text-danger">*</span>
+                            </label>
+                            {{ form.opening_float }}
+                            <small class="form-text text-muted">Enter the starting cash amount in the drawer</small>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label for="{{ form.opening_notes.id_for_label }}" class="form-label">
+                                Opening Notes
+                            </label>
+                            {{ form.opening_notes }}
+                            <small class="form-text text-muted">Optional notes about the opening</small>
+                        </div>
+                        
+                        <div class="alert alert-info">
+                            <i class="fas fa-info-circle me-2"></i>
+                            <strong>Note:</strong> Opening a drawer will:
+                            <ul class="mb-0 mt-2">
+                                <li>Create a new drawer session</li>
+                                <li>Record the opening float</li>
+                                <li>Initialize denomination tracking</li>
+                                <li>Enable cash transaction recording</li>
+                            </ul>
+                        </div>
+                        
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-primary btn-lg">
+                                <i class="fas fa-unlock me-2"></i>Open Drawer
+                            </button>
+                            <a href="{% url 'drawer_status' %}" class="btn btn-secondary">
+                                <i class="fas fa-times me-2"></i>Cancel
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Drawer History -->
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="card shadow">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0"><i class="fas fa-history me-2"></i>Cash Drawer History</h5>
+                    <small class="text-muted">Complete record of all closed drawer sessions</small>
+                </div>
+                <div class="card-body">
+                    <!-- Date Filter -->
+                    <div class="card mb-4">
+                        <div class="card-body">
+                            <form method="get" class="row g-3 align-items-end">
+                                <div class="col-md-3">
+                                    <label class="form-label">Filter by Date</label>
+                                    <select name="date_filter" class="form-select" id="dateFilter">
+                                        <option value="all" {% if date_filter|default:'all' == 'all' %}selected{% endif %}>All Time</option>
+                                        <option value="today" {% if date_filter == 'today' %}selected{% endif %}>Today</option>
+                                        <option value="week" {% if date_filter == 'week' %}selected{% endif %}>This Week</option>
+                                        <option value="month" {% if date_filter == 'month' %}selected{% endif %}>This Month</option>
+                                        <option value="year" {% if date_filter == 'year' %}selected{% endif %}>This Year</option>
+                                        <option value="date" {% if date_filter == 'date' %}selected{% endif %}>Actual Date</option>
+                                        <option value="custom" {% if date_filter == 'custom' %}selected{% endif %}>Custom Range</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-3" id="actualDateInput" class="{% if date_filter == 'date' %}d-block{% else %}d-none{% endif %}">
+                                    <label class="form-label">Select Date</label>
+                                    <input type="date" name="actual_date" class="form-control" value="{{ actual_date|default:'' }}">
+                                </div>
+                                <div class="col-md-3" id="dateFromGroup" class="{% if date_filter == 'custom' %}d-block{% else %}d-none{% endif %}">
+                                    <label class="form-label">From Date</label>
+                                    <input type="date" name="date_from" class="form-control" value="{{ date_from|default:'' }}">
+                                </div>
+                                <div class="col-md-3" id="dateToGroup" class="{% if date_filter == 'custom' %}d-block{% else %}d-none{% endif %}">
+                                    <label class="form-label">To Date</label>
+                                    <input type="date" name="date_to" class="form-control" value="{{ date_to|default:'' }}">
+                                </div>
+                                <div class="col-md-3">
+                                    <button type="submit" class="btn btn-primary me-2">
+                                        <i class="fas fa-filter me-1"></i>Filter
+                                    </button>
+                                    <a href="{% url 'open_drawer' %}" class="btn btn-secondary">
+                                        <i class="fas fa-redo me-1"></i>Reset
+                                    </a>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Drawer ID</th>
+                                    <th>Opened</th>
+                                    <th>Closed</th>
+                                    <th>Opening Float</th>
+                                    <th>Cash Sales</th>
+                                    <th>Cash Drops</th>
+                                    <th>Cash Refunds</th>
+                                    <th>Expected Balance</th>
+                                    <th>Counted Balance</th>
+                                    <th>Discrepancy</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for history_drawer in drawer_history %}
+                                <tr>
+                                    <td><strong>{{ history_drawer.drawer_id }}</strong></td>
+                                    <td>
+                                        {% if history_drawer.opened_at %}
+                                        <div>{{ history_drawer.opened_at|date:"M d, Y" }}</div>
+                                        <small class="text-muted">{{ history_drawer.opened_at|date:"H:i" }}</small>
+                                        {% else %}
+                                        <span class="text-muted">-</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if history_drawer.closed_at %}
+                                        <div>{{ history_drawer.closed_at|date:"M d, Y" }}</div>
+                                        <small class="text-muted">{{ history_drawer.closed_at|date:"H:i" }}</small>
+                                        {% else %}
+                                        <span class="text-muted">Not Closed</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-end">GH₵ {{ history_drawer.opening_float|floatformat:2 }}</td>
+                                    <td class="text-end">
+                                        <span class="text-success">GH₵ {{ history_drawer.total_cash_sales|floatformat:2 }}</span>
+                                    </td>
+                                    <td class="text-end">
+                                        <span class="text-warning">GH₵ {{ history_drawer.total_cash_drops|floatformat:2 }}</span>
+                                    </td>
+                                    <td class="text-end">
+                                        <span class="text-danger">GH₵ {{ history_drawer.total_cash_refunds|floatformat:2 }}</span>
+                                    </td>
+                                    <td class="text-end">
+                                        <strong>GH₵ {{ history_drawer.expected_balance|floatformat:2 }}</strong>
+                                    </td>
+                                    <td class="text-end">
+                                        {% if history_drawer.counted_balance is not None %}
+                                        GH₵ {{ history_drawer.counted_balance|floatformat:2 }}
+                                        {% else %}
+                                        <span class="text-muted">-</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-end">
+                                        {% if history_drawer.discrepancy != 0 %}
+                                        <span class="badge bg-{% if history_drawer.discrepancy > 0 %}success{% else %}danger{% endif %}">
+                                            {% if history_drawer.discrepancy > 0 %}+{% endif %}GH₵ {{ history_drawer.discrepancy|floatformat:2 }}
+                                        </span>
+                                        {% if history_drawer.discrepancy_explanation %}
+                                        <br><small class="text-muted" title="{{ history_drawer.discrepancy_explanation }}">
+                                            {{ history_drawer.discrepancy_explanation|truncatewords:5 }}
+                                        </small>
+                                        {% endif %}
+                                        {% else %}
+                                        <span class="text-success">Perfect</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-{% if history_drawer.status == 'closed' %}secondary{% elif history_drawer.status == 'locked' %}danger{% else %}warning{% endif %}">
+                                            {{ history_drawer.get_status_display }}
+                                        </span>
+                                        {% if history_drawer.discrepancy_approved_by %}
+                                        <br><small class="text-muted">Approved by: {{ history_drawer.discrepancy_approved_by.get_full_name|default:history_drawer.discrepancy_approved_by.username }}</small>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#drawerDetailsModal{{ history_drawer.id }}">
+                                            <i class="fas fa-eye me-1"></i>View Details
+                                        </button>
+                                    </td>
+                                </tr>
+                                
+                                <!-- Drawer Details Modal -->
+                                <div class="modal fade" id="drawerDetailsModal{{ history_drawer.id }}" tabindex="-1">
+                                    <div class="modal-dialog modal-lg">
+                                        <div class="modal-content">
+                                            <div class="modal-header bg-primary text-white">
+                                                <h5 class="modal-title"><i class="fas fa-info-circle me-2"></i>Drawer Details - {{ history_drawer.drawer_id }}</h5>
+                                                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                            </div>
+                                            <div class="modal-body">
+                                                <div class="row mb-3">
+                                                    <div class="col-md-6">
+                                                        <h6 class="text-muted mb-2">Session Information</h6>
+                                                        <p><strong>Drawer ID:</strong> {{ history_drawer.drawer_id }}</p>
+                                                        <p><strong>Status:</strong> 
+                                                            <span class="badge bg-{% if history_drawer.status == 'closed' %}secondary{% elif history_drawer.status == 'locked' %}danger{% else %}warning{% endif %}">
+                                                                {{ history_drawer.get_status_display }}
+                                                            </span>
+                                                        </p>
+                                                        <p><strong>Opened:</strong> {{ history_drawer.opened_at|date:"M d, Y H:i"|default:"-" }}</p>
+                                                        <p><strong>Closed:</strong> {{ history_drawer.closed_at|date:"M d, Y H:i"|default:"Not Closed" }}</p>
+                                                        {% if history_drawer.opening_notes %}
+                                                        <p><strong>Opening Notes:</strong> {{ history_drawer.opening_notes }}</p>
+                                                        {% endif %}
+                                                    </div>
+                                                    <div class="col-md-6">
+                                                        <h6 class="text-muted mb-2">Financial Summary</h6>
+                                                        <p><strong>Opening Float:</strong> GH₵ {{ history_drawer.opening_float|floatformat:2 }}</p>
+                                                        <p><strong>Cash Sales:</strong> <span class="text-success">GH₵ {{ history_drawer.total_cash_sales|floatformat:2 }}</span></p>
+                                                        <p><strong>Cash Drops:</strong> <span class="text-warning">GH₵ {{ history_drawer.total_cash_drops|floatformat:2 }}</span></p>
+                                                        <p><strong>Cash Refunds:</strong> <span class="text-danger">GH₵ {{ history_drawer.total_cash_refunds|floatformat:2 }}</span></p>
+                                                        <p><strong>Paid Outs:</strong> <span class="text-info">GH₵ {{ history_drawer.total_paid_outs|floatformat:2 }}</span></p>
+                                                        <p><strong>Expected Balance:</strong> GH₵ {{ history_drawer.expected_balance|floatformat:2 }}</p>
+                                                        <p><strong>Counted Balance:</strong> GH₵ {{ history_drawer.counted_balance|floatformat:2|default:"-" }}</p>
+                                                        <p><strong>Discrepancy:</strong> 
+                                                            {% if history_drawer.discrepancy != 0 %}
+                                                            <span class="badge bg-{% if history_drawer.discrepancy > 0 %}success{% else %}danger{% endif %}">
+                                                                {% if history_drawer.discrepancy > 0 %}+{% endif %}GH₵ {{ history_drawer.discrepancy|floatformat:2 }}
+                                                            </span>
+                                                            {% else %}
+                                                            <span class="text-success">Perfect</span>
+                                                            {% endif %}
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                                
+                                                {% if history_drawer.discrepancy_explanation %}
+                                                <div class="alert alert-{% if history_drawer.discrepancy != 0 %}{% if history_drawer.discrepancy > 0 %}success{% else %}warning{% endif %}{% else %}info{% endif %}">
+                                                    <h6 class="alert-heading">Discrepancy Explanation</h6>
+                                                    <p class="mb-0">{{ history_drawer.discrepancy_explanation }}</p>
+                                                    {% if history_drawer.discrepancy_approved_by %}
+                                                    <hr>
+                                                    <p class="mb-0"><small>Approved by: {{ history_drawer.discrepancy_approved_by.get_full_name|default:history_drawer.discrepancy_approved_by.username }} on {{ history_drawer.discrepancy_approved_at|date:"M d, Y H:i"|default:"" }}</small></p>
+                                                    {% endif %}
+                                                </div>
+                                                {% endif %}
+                                                
+                                                {% if history_drawer.closing_notes %}
+                                                <div class="alert alert-secondary">
+                                                    <h6 class="alert-heading">Closing Notes</h6>
+                                                    <p class="mb-0">{{ history_drawer.closing_notes }}</p>
+                                                </div>
+                                                {% endif %}
+                                            </div>
+                                            <div class="modal-footer">
+                                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="12" class="text-center text-muted py-4">
+                                        <i class="fas fa-inbox fa-2x mb-2"></i>
+                                        <div>No drawer history available</div>
+                                        <small>Closed drawer sessions will appear here</small>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Date filter toggle for custom range and actual date
+(function() {
+    const dateFilter = document.getElementById('dateFilter');
+    const dateFromGroup = document.getElementById('dateFromGroup');
+    const dateToGroup = document.getElementById('dateToGroup');
+    const actualDateInput = document.getElementById('actualDateInput');
+
+    if (dateFilter) {
+        const toggleDateInputs = () => {
+            if (dateFilter.value === 'custom') {
+                dateFromGroup.classList.remove('d-none');
+                dateFromGroup.classList.add('d-block');
+                dateToGroup.classList.remove('d-none');
+                dateToGroup.classList.add('d-block');
+                actualDateInput.classList.remove('d-block');
+                actualDateInput.classList.add('d-none');
+            } else if (dateFilter.value === 'date') {
+                dateFromGroup.classList.remove('d-block');
+                dateFromGroup.classList.add('d-none');
+                dateToGroup.classList.remove('d-block');
+                dateToGroup.classList.add('d-none');
+                actualDateInput.classList.remove('d-none');
+                actualDateInput.classList.add('d-block');
+            } else {
+                dateFromGroup.classList.remove('d-block');
+                dateFromGroup.classList.add('d-none');
+                dateToGroup.classList.remove('d-block');
+                dateToGroup.classList.add('d-none');
+                actualDateInput.classList.remove('d-block');
+                actualDateInput.classList.add('d-none');
+            }
+        };
+
+        dateFilter.addEventListener('change', toggleDateInputs);
+        toggleDateInputs(); // Set initial state
+    }
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,120 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Legacy VAT snapshots{% endblock %}
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Back Office{% endblock %}
+{% block sidebar_menu %}{% include 'core/manager/includes/manager_sidebar.html' %}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <h2><i class="fas fa-history me-2"></i>Legacy VAT snapshots</h2>
+        <div class="d-flex gap-2">
+            <a href="{% url 'vat_returns' %}" class="btn btn-outline-secondary">Back to VAT returns</a>
+            <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#vatModal">
+                <i class="fas fa-plus me-2"></i>Save legacy snapshot
+            </button>
+        </div>
+    </div>
+
+    <div class="alert alert-light border mb-4">
+        This page is for old-style VAT snapshots only. Use <a href="{% url 'vat_return_generate' %}">Generate GRA VAT return</a> for the main filing workflow.
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-body">
+            <form method="get" class="d-flex gap-2 align-items-center flex-wrap">
+                <label class="small text-muted mb-0">Status</label>
+                <select name="status" class="form-select form-select-sm" style="width:auto;">
+                    <option value="">All statuses</option>
+                    <option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>Pending</option>
+                    <option value="filed" {% if status_filter == 'filed' %}selected{% endif %}>Filed</option>
+                </select>
+                <button type="submit" class="btn btn-sm btn-outline-primary">Filter</button>
+                <a href="{% url 'vat_legacy_snapshots' %}" class="btn btn-sm btn-outline-secondary">Clear</a>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">Saved snapshots</div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Period</th>
+                            <th class="text-end">Sales VAT (VAT-like)</th>
+                            <th class="text-end">Purchase VAT (total)</th>
+                            <th class="text-end">Net VAT</th>
+                            <th>Filing Date</th>
+                            <th>Status</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for vat in vat_returns %}
+                        <tr>
+                            <td>{{ vat.period_start|date:"M d" }} – {{ vat.period_end|date:"M d, Y" }}</td>
+                            <td class="text-end">GH₵{{ vat.sales_vat|floatformat:2 }}</td>
+                            <td class="text-end">GH₵{{ vat.purchase_vat|floatformat:2 }}</td>
+                            <td class="text-end">
+                                <strong class="{% if vat.net_vat >= 0 %}text-success{% else %}text-danger{% endif %}">
+                                    GH₵{{ vat.net_vat|floatformat:2 }}
+                                </strong>
+                            </td>
+                            <td>{{ vat.filing_date|date:"M d, Y"|default:"—" }}</td>
+                            <td>
+                                {% if vat.is_filed %}
+                                    <span class="badge bg-success">Filed</span>
+                                {% else %}
+                                    <span class="badge bg-warning text-dark">Pending</span>
+                                {% endif %}
+                            </td>
+                            <td><a href="{% url 'view_vat_return' vat.id %}" class="btn btn-sm btn-outline-primary">View</a></td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="7" class="text-center text-muted">No legacy snapshots found.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if vat_returns.paginator.num_pages > 1 %}
+            <nav class="mt-3" aria-label="Legacy VAT pages">
+                <ul class="pagination pagination-sm mb-0">
+                    {% if vat_returns.has_previous %}
+                    <li class="page-item"><a class="page-link" href="?page={{ vat_returns.previous_page_number }}{% if status_filter %}&status={{ status_filter }}{% endif %}">Previous</a></li>
+                    {% endif %}
+                    <li class="page-item disabled"><span class="page-link">Page {{ vat_returns.number }} of {{ vat_returns.paginator.num_pages }}</span></li>
+                    {% if vat_returns.has_next %}
+                    <li class="page-item"><a class="page-link" href="?page={{ vat_returns.next_page_number }}{% if status_filter %}&status={{ status_filter }}{% endif %}">Next</a></li>
+                    {% endif %}
+                </ul>
+            </nav>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="vatModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Save legacy VAT snapshot</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <p class="small text-muted">Saves totals from Tax Management for the selected period.</p>
+                    {{ form.as_p }}
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save snapshot</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

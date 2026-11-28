@@ -1,0 +1,178 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Received Products - Inventory Management System{% endblock %}
+
+{% block role_name %}stock{% endblock %}
+{% block role_display %}Stock Keeper{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #e65100;
+    --role-accent: #c8e6c9;
+    --role-primary-rgb: 230, 81, 0;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Stock Keeper{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_stock.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-clipboard-list me-2"></i>Received Products</h2>
+        <div class="btn-group">
+            <a href="{% url 'grn_list' %}" class="btn btn-primary">
+                <i class="fas fa-file-invoice me-2"></i>View GRN
+            </a>
+        </div>
+    </div>
+    
+    <!-- Total Inventory Value -->
+    <div class="card mb-4 border-success">
+        <div class="card-body">
+            <div class="row text-center">
+                <div class="col-md-6">
+                    <h6 class="text-muted mb-0">Total Products Received</h6>
+                    <h3 class="text-primary">{{ page_obj.paginator.count }}</h3>
+                </div>
+                <div class="col-md-6">
+                    <h6 class="text-muted mb-0">Total Inventory Value</h6>
+                    <h3 class="text-success">GH₵ {{ total_inventory_value|floatformat:2 }}</h3>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label">Search Products</label>
+                    <input type="text" name="search" class="form-control" 
+                           value="{{ request.GET.search }}" 
+                           placeholder="Search by name, SKU, or barcode...">
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Filter by Supplier</label>
+                    <select name="supplier" class="form-select">
+                        <option value="">All Suppliers</option>
+                        {% for supplier in suppliers %}
+                        <option value="{{ supplier.id }}" {% if request.GET.supplier == supplier.id|stringformat:"s" %}selected{% endif %}>
+                            {{ supplier.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">&nbsp;</label>
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="fas fa-search me-2"></i>Filter
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Products Table -->
+    <div class="card">
+        <div class="card-header">
+            <h5 class="mb-0">All Received Products ({{ page_obj.paginator.count }})</h5>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Product Name</th>
+                            <th>SKU</th>
+                            <th>Supplier</th>
+                            <th>Total stock received (bulk)</th>
+                            <th>Total stock (base)</th>
+                            <th>Cost Price</th>
+                            <th>Inventory Value</th>
+                            <th>Barcode</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in products_with_value %}
+                        <tr>
+                            <td>
+                                <strong>{{ item.product.name }}</strong><br>
+                                <small class="text-muted">{{ item.product.category.name }}</small>
+                            </td>
+                            <td>{{ item.product.sku|default:"—" }}</td>
+                            <td>{{ item.product.supplier.name|default:"—" }}</td>
+                            <td>
+                                <strong>{{ item.product.bulk_stock|floatformat:2 }}</strong> {{ item.product.get_bulk_unit_display|lower }}
+                            </td>
+                            <td>{{ item.product.retail_stock|floatformat:0 }} {{ item.product.get_base_unit_display|lower }}</td>
+                            <td>GH₵ {{ item.product.cost_price|floatformat:2 }} / {{ item.product.get_bulk_unit_display|lower }}</td>
+                            <td><strong class="text-success">GH₵ {{ item.inventory_value|floatformat:2 }}</strong></td>
+                            <td>
+                                {% if item.product.barcode %}
+                                <span class="badge bg-info">{{ item.product.barcode }}</span>
+                                {% else %}
+                                <span class="text-muted">Not set</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if item.product.product_status == 'priced' %}
+                                    <span class="badge bg-success">Received and Priced</span>
+                                {% else %}
+                                    <span class="badge bg-warning">{{ item.product.get_product_status_display }}</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <a href="{% url 'update_received_product' item.product.id %}" class="btn btn-sm btn-primary" title="Update product; attributes shown on update page">
+                                    <i class="fas fa-edit"></i> Update
+                                </a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="10" class="text-center text-muted py-4">
+                                <i class="fas fa-inbox fa-3x mb-3"></i>
+                                <p>No received products found.</p>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% if page_obj.has_other_pages %}
+        <div class="card-footer">
+            <nav aria-label="Received products pages">
+                <ul class="pagination pagination-sm mb-0">
+                    {% if page_obj.has_previous %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.previous_page_number }}&search={{ request.GET.search }}&supplier={{ request.GET.supplier }}">Previous</a>
+                    </li>
+                    {% endif %}
+                    {% for num in page_obj.paginator.page_range %}
+                    <li class="page-item {% if page_obj.number == num %}active{% endif %}">
+                        <a class="page-link" href="?page={{ num }}&search={{ request.GET.search }}&supplier={{ request.GET.supplier }}">{{ num }}</a>
+                    </li>
+                    {% endfor %}
+                    {% if page_obj.has_next %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.next_page_number }}&search={{ request.GET.search }}&supplier={{ request.GET.supplier }}">Next</a>
+                    </li>
+                    {% endif %}
+                </ul>
+            </nav>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}

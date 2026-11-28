@@ -1,0 +1,15 @@
+venv/
+.venv/
+__pycache__/
+*.pyc
+db.sqlite3
+*.sqlite3
+.env
+server.env
+ec2.env
+backups/
+staticfiles/
+media/
+*.pem
+*.log
+unwanted files/

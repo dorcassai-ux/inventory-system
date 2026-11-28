@@ -1,0 +1,177 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Create Break-Bulk Transfer - Inventory Management System{% endblock %}
+
+{% block role_name %}stock{% endblock %}
+{% block role_display %}Stock Keeper{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #e65100;
+    --role-accent: #c8e6c9;
+    --role-primary-rgb: 230, 81, 0;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Stock Keeper{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_stock.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-exchange-alt me-2"></i>Create Break-Bulk Transfer</h2>
+        <a href="{% url 'break_bulk_list' %}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Back to List
+        </a>
+    </div>
+
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Transfer Details</h5>
+                </div>
+                <div class="card-body">
+                    <form method="post">
+                        {% csrf_token %}
+                        <div class="row g-3">
+                            <div class="col-md-12">
+                                <label class="form-label">{{ form.product.label }} <span class="text-danger">*</span></label>
+                                {{ form.product }}
+                                {% if form.product.errors %}
+                                <div class="text-danger small">{{ form.product.errors }}</div>
+                                {% endif %}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">{{ form.from_location.label }} <span class="text-danger">*</span></label>
+                                {{ form.from_location }}
+                                {% if form.from_location.errors %}
+                                <div class="text-danger small">{{ form.from_location.errors }}</div>
+                                {% endif %}
+                                <small class="text-muted">Source (any location)</small>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">{{ form.to_location.label }} <span class="text-danger">*</span></label>
+                                {{ form.to_location }}
+                                {% if form.to_location.errors %}
+                                <div class="text-danger small">{{ form.to_location.errors }}</div>
+                                {% endif %}
+                                <small class="text-muted">Destination (any location)</small>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">{{ form.transfer_unit.label }} <span class="text-danger">*</span></label>
+                                {{ form.transfer_unit }}
+                                {% if form.transfer_unit.errors %}
+                                <div class="text-danger small">{{ form.transfer_unit.errors }}</div>
+                                {% endif %}
+                                <small class="text-muted">Unit for quantity below</small>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">{{ form.quantity.label }} <span class="text-danger">*</span></label>
+                                {{ form.quantity }}
+                                {% if form.quantity.errors %}
+                                <div class="text-danger small">{{ form.quantity.errors }}</div>
+                                {% endif %}
+                                {{ form.quantity.help_text }}
+                                <div id="equivalent-display" class="mt-2 alert alert-info" style="display: none;">
+                                    <strong id="equivalent-label">Equivalent:</strong> <span id="equivalent-qty">0</span> <span id="equivalent-unit"></span>
+                                </div>
+                            </div>
+                            <div class="col-md-12">
+                                <label class="form-label">{{ form.notes.label }}</label>
+                                {{ form.notes }}
+                                {% if form.notes.errors %}
+                                <div class="text-danger small">{{ form.notes.errors }}</div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="mt-4">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-save me-2"></i>Create Transfer Request
+                            </button>
+                            <a href="{% url 'break_bulk_list' %}" class="btn btn-secondary">Cancel</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Break-Bulk Process</h5>
+                </div>
+                <div class="card-body">
+                    <ol class="mb-0">
+                        <li>Select product to transfer</li>
+                        <li>Choose source and destination (any active locations)</li>
+                        <li>Choose unit (base or bulk) and enter quantity</li>
+                        <li>System shows equivalent in the other unit</li>
+                        <li>Complete transfer to move stock between locations</li>
+                    </ol>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const productSelect = document.getElementById('id_product');
+    const quantityInput = document.getElementById('id_quantity');
+    const transferUnitSelect = document.getElementById('id_transfer_unit');
+    const equivalentDisplay = document.getElementById('equivalent-display');
+    const equivalentLabel = document.getElementById('equivalent-label');
+    const equivalentQty = document.getElementById('equivalent-qty');
+    const equivalentUnit = document.getElementById('equivalent-unit');
+
+    let productData = {};
+
+    function updateEquivalent() {
+        if (!quantityInput || !transferUnitSelect) return;
+        const qty = parseFloat(quantityInput.value) || 0;
+        const unit = (transferUnitSelect.value || 'bulk');
+        if (!productData.conversion_factor || qty <= 0) {
+            equivalentDisplay.style.display = 'none';
+            return;
+        }
+        const cf = productData.conversion_factor;
+        if (unit === 'base') {
+            equivalentQty.textContent = (qty / cf).toFixed(3);
+            equivalentUnit.textContent = productData.bulk_unit || 'bulk';
+            equivalentLabel.textContent = 'Bulk equivalent:';
+        } else {
+            equivalentQty.textContent = (qty * cf).toFixed(2);
+            equivalentUnit.textContent = productData.retail_unit || 'units';
+            equivalentLabel.textContent = 'Base equivalent:';
+        }
+        equivalentDisplay.style.display = 'block';
+    }
+
+    productSelect.addEventListener('change', function() {
+        const productId = this.value;
+        if (productId) {
+            fetch('/inventory/api/product/' + productId + '/conversion/')
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    productData = data;
+                    updateEquivalent();
+                })
+                .catch(function() {
+                    productData = {};
+                    equivalentDisplay.style.display = 'none';
+                });
+        } else {
+            equivalentDisplay.style.display = 'none';
+        }
+    });
+    if (quantityInput) quantityInput.addEventListener('input', updateEquivalent);
+    if (transferUnitSelect) transferUnitSelect.addEventListener('change', updateEquivalent);
+});
+</script>
+{% endblock %}

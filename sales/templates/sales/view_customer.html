@@ -1,0 +1,201 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Customer Details - {{ customer.name }} - Inventory Management System{% endblock %}
+
+{% block role_name %}sales{% endblock %}
+{% block role_display %}Salesperson{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #0277bd;
+    --role-accent: #ff7043;
+    --role-primary-rgb: 2, 119, 189;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Salesperson{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_sales.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-user me-2"></i>Customer Details: {{ customer.name }}</h2>
+        <div class="btn-group">
+            <a href="{% url 'customers' %}" class="btn btn-secondary">
+                <i class="fas fa-arrow-left me-2"></i>Back to Customers
+            </a>
+            <a href="{% url 'edit_customer' customer.id %}" class="btn btn-primary">
+                <i class="fas fa-edit me-2"></i>Edit Customer
+            </a>
+            {% if customer.outstanding_balance > 0 %}
+            <a href="{% url 'process_payment' customer.id %}" class="btn btn-success">
+                <i class="fas fa-money-bill-wave me-2"></i>Record Payment
+            </a>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i>Customer Information</h5>
+                </div>
+                <div class="card-body">
+                    <table class="table table-borderless">
+                        <tr>
+                            <td><strong>Name:</strong></td>
+                            <td>{{ customer.name }}</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Phone:</strong></td>
+                            <td>{{ customer.phone|default:"-" }}</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Email:</strong></td>
+                            <td>{{ customer.email|default:"-" }}</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Address:</strong></td>
+                            <td>{{ customer.address|default:"-"|linebreaks }}</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Customer Type:</strong></td>
+                            <td>
+                                <span class="badge bg-info">{{ customer.get_customer_type_display }}</span>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><strong>Credit Limit:</strong></td>
+                            <td>GH₵ {{ customer.credit_limit|floatformat:2 }}</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Outstanding Balance:</strong></td>
+                            <td>
+                                {% if customer.outstanding_balance > 0 %}
+                                <span class="badge bg-danger">GH₵ {{ customer.outstanding_balance|floatformat:2 }}</span>
+                                {% else %}
+                                <span class="badge bg-success">GH₵ 0.00</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><strong>Total Sales:</strong></td>
+                            <td><strong>GH₵ {{ total_sales|floatformat:2 }}</strong></td>
+                        </tr>
+                        <tr>
+                            <td><strong>Total Paid:</strong></td>
+                            <td><strong class="text-success">GH₵ {{ total_paid|floatformat:2 }}</strong></td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-8">
+            <!-- Payment History -->
+            {% if payment_history %}
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-history me-2"></i>Payment History</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Amount Paid</th>
+                                    <th>Payment Method</th>
+                                    <th>Reference</th>
+                                    <th>Balance After</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for payment in payment_history %}
+                                <tr>
+                                    <td>{{ payment.issued_at|date:"M d, Y H:i" }}</td>
+                                    <td><strong>GH₵ {{ payment.amount_paid|floatformat:2 }}</strong></td>
+                                    <td>
+                                        {% if payment.is_initial %}
+                                            {{ payment.payment_method|capfirst }}
+                                            <small class="text-muted d-block">(Initial Payment)</small>
+                                        {% else %}
+                                            {{ payment.get_payment_method_display }}
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ payment.payment_reference|default:"-" }}</td>
+                                    <td>
+                                        {% if payment.new_balance is not None %}
+                                            GH₵ {{ payment.new_balance|floatformat:2 }}
+                                        {% else %}
+                                            -
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Sales History -->
+            {% if sales %}
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-shopping-cart me-2"></i>Sales History</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Invoice #</th>
+                                    <th>Date</th>
+                                    <th>Total Amount</th>
+                                    <th>Payment Method</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for sale in sales %}
+                                <tr>
+                                    <td><strong>{{ sale.invoice_number }}</strong></td>
+                                    <td>{{ sale.sale_date|date:"M d, Y H:i" }}</td>
+                                    <td>GH₵ {{ sale.total_amount|floatformat:2 }}</td>
+                                    <td>
+                                        <span class="badge bg-{% if sale.payment_method == 'cash' %}success{% elif sale.payment_method == 'credit' %}warning{% else %}primary{% endif %}">
+                                            {{ sale.get_payment_method_display }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-{% if sale.status == 'completed' %}success{% elif sale.status == 'pending' %}warning{% else %}danger{% endif %}">
+                                            {{ sale.get_status_display }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <a href="{% url 'view_invoice' sale.id %}" class="btn btn-sm btn-outline-info" title="View Invoice">
+                                            <i class="fas fa-eye"></i>
+                                        </a>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

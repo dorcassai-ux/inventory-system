@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Edit Direct Received Line - Inventory{% endblock %}
+{% block role_name %}stock{% endblock %}
+{% block role_display %}Stock Keeper{% endblock %}
+{% block role_styles %}{% include "inventory/includes/stock_role_styles.html" %}{% endblock %}
+{% block sidebar_title %}Stock Keeper{% endblock %}
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_stock.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="mb-0"><i class="fas fa-edit me-2"></i>Edit receipt line</h2>
+        <a href="{% url 'direct_received_list' %}" class="btn btn-secondary"><i class="fas fa-arrow-left me-2"></i>Back to list</a>
+    </div>
+    <p class="text-muted">Receipt <code>{{ receipt.reference_id }}</code> — {{ receipt.product.name }}. Change quantity, cost, location or notes to rectify mistakes. Only pending receipts can be edited.</p>
+
+    <div class="card">
+        <div class="card-body">
+            <form method="post">
+                {% csrf_token %}
+                <div class="row g-3">
+                    <div class="col-md-12">
+                        <p class="mb-0"><strong>Product:</strong> {{ receipt.product.name }} <span class="text-muted">(cannot change)</span></p>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">{{ form.quantity.label }}</label>
+                        {{ form.quantity }}
+                        {% if form.quantity.errors %}<div class="text-danger small">{{ form.quantity.errors }}</div>{% endif %}
+                        <small class="text-muted">Quantity in bulk units</small>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">{{ form.cost_price.label }}</label>
+                        {{ form.cost_price }}
+                        {% if form.cost_price.errors %}<div class="text-danger small">{{ form.cost_price.errors }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">{{ form.conversion_factor.label }}</label>
+                        {{ form.conversion_factor }}
+                        {% if form.conversion_factor.errors %}<div class="text-danger small">{{ form.conversion_factor.errors }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">{{ form.to_location.label }}</label>
+                        {{ form.to_location }}
+                        {% if form.to_location.errors %}<div class="text-danger small">{{ form.to_location.errors }}</div>{% endif %}
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">{{ form.notes.label }}</label>
+                        {{ form.notes }}
+                        {% if form.notes.errors %}<div class="text-danger small">{{ form.notes.errors }}</div>{% endif %}
+                    </div>
+                </div>
+                <div class="mt-4">
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-save me-2"></i>Save changes</button>
+                    <a href="{% url 'direct_received_list' %}" class="btn btn-secondary">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,98 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Return Complete - Inventory Management System{% endblock %}
+
+{% block role_name %}sales{% endblock %}
+{% block role_display %}Salesperson{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #0277bd;
+    --role-accent: #ff7043;
+    --role-primary-rgb: 2, 119, 189;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Salesperson{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_sales.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row">
+        <div class="col-md-8 mx-auto">
+            <div class="card">
+                <div class="card-header bg-success text-white text-center">
+                    <h4 class="mb-0"><i class="fas fa-check-circle me-2"></i>Return Processed Successfully!</h4>
+                </div>
+                <div class="card-body text-center">
+                    <div class="mb-4">
+                        <i class="fas fa-check-circle fa-5x text-success mb-3"></i>
+                        <h5>Return #{{ return_trans.return_number }}</h5>
+                        <p class="text-muted">Return has been processed and inventory updated</p>
+                    </div>
+
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <div class="card bg-light">
+                                <div class="card-body">
+                                    <h6 class="text-muted">Refund Amount</h6>
+                                    <h3 class="text-success">GH₵ {{ return_trans.refund_amount|floatformat:2 }}</h3>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card bg-light">
+                                <div class="card-body">
+                                    <h6 class="text-muted">Refund Method</h6>
+                                    <h5>{{ return_trans.get_refund_method_display }}</h5>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive mb-4">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Product</th>
+                                    <th class="text-center">Quantity</th>
+                                    <th>Reason</th>
+                                    <th class="text-end">Refund</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in return_items %}
+                                <tr>
+                                    <td>{{ item.product.name }}</td>
+                                    <td class="text-center">{{ item.quantity }} {{ item.product.unit }}</td>
+                                    <td>{{ item.reason }}</td>
+                                    <td class="text-end">GH₵ {{ item.refund_amount|floatformat:2 }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-center">
+                        <a href="{% url 'generate_return_receipt' return_trans.id %}" class="btn btn-primary btn-lg" target="_blank">
+                            <i class="fas fa-receipt me-2"></i>Print Return Receipt
+                        </a>
+                        <a href="{% url 'return_start' %}" class="btn btn-outline-primary btn-lg">
+                            <i class="fas fa-undo me-2"></i>Process Another Return
+                        </a>
+                        <a href="{% url 'pos' %}" class="btn btn-outline-secondary btn-lg">
+                            <i class="fas fa-cash-register me-2"></i>Back to POS
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,195 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Returns - Inventory Management System{% endblock %}
+
+{% block role_name %}sales{% endblock %}
+{% block role_display %}Salesperson{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #0277bd;
+    --role-accent: #ff7043;
+    --role-primary-rgb: 2, 119, 189;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Salesperson{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_sales.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-undo me-2"></i>Returns</h2>
+        <div class="btn-group">
+            <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-left me-2"></i>Back
+            </a>
+            <a href="{% url 'return_start' %}" class="btn btn-primary">
+                <i class="fas fa-plus me-2"></i>New Return
+            </a>
+        </div>
+    </div>
+    
+    <!-- Date Filter -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-3 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label">Invoice #</label>
+                    <input type="text" name="invoice_number" class="form-control" placeholder="Search invoice..." value="{{ invoice_search|default:'' }}">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Filter by Date</label>
+                    <select name="date_filter" class="form-select" id="dateFilter">
+                        <option value="all" {% if date_filter|default:'all' == 'all' %}selected{% endif %}>All Time</option>
+                        <option value="today" {% if date_filter == 'today' %}selected{% endif %}>Today</option>
+                        <option value="week" {% if date_filter == 'week' %}selected{% endif %}>This Week</option>
+                        <option value="month" {% if date_filter == 'month' %}selected{% endif %}>This Month</option>
+                        <option value="year" {% if date_filter == 'year' %}selected{% endif %}>This Year</option>
+                        <option value="date" {% if date_filter == 'date' %}selected{% endif %}>Actual Date</option>
+                        <option value="custom" {% if date_filter == 'custom' %}selected{% endif %}>Custom Range</option>
+                    </select>
+                </div>
+                <div class="col-md-3" id="actualDateInput" style="display: {% if date_filter == 'date' %}block{% else %}none{% endif %};">
+                    <label class="form-label">Select Date</label>
+                    <input type="date" name="actual_date" class="form-control" value="{{ actual_date|default:'' }}">
+                </div>
+                <div class="col-md-3" id="dateFromGroup" style="display: {% if date_filter == 'custom' %}block{% else %}none{% endif %};">
+                    <label class="form-label">From Date</label>
+                    <input type="date" name="date_from" class="form-control" value="{{ date_from|default:'' }}">
+                </div>
+                <div class="col-md-3" id="dateToGroup" style="display: {% if date_filter == 'custom' %}block{% else %}none{% endif %};">
+                    <label class="form-label">To Date</label>
+                    <input type="date" name="date_to" class="form-control" value="{{ date_to|default:'' }}">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Status</label>
+                    <select name="status" class="form-select">
+                        <option value="">All</option>
+                        <option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>Pending</option>
+                        <option value="approved" {% if status_filter == 'approved' %}selected{% endif %}>Approved</option>
+                        <option value="rejected" {% if status_filter == 'rejected' %}selected{% endif %}>Rejected</option>
+                        <option value="processed" {% if status_filter == 'processed' %}selected{% endif %}>Processed</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <button type="submit" class="btn btn-primary me-2">
+                        <i class="fas fa-filter me-1"></i>Filter
+                    </button>
+                    <a href="{% url 'returns' %}" class="btn btn-secondary">
+                        <i class="fas fa-redo me-1"></i>Reset
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Return #</th>
+                            <th>Date</th>
+                            <th>Original Invoice</th>
+                            <th>Customer</th>
+                            <th>Reason</th>
+                            <th class="text-end">Refund Amount</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for return_trans in returns %}
+                        <tr>
+                            <td><strong>{{ return_trans.return_number }}</strong></td>
+                            <td>{{ return_trans.created_at|date:"M d, Y H:i" }}</td>
+                            <td>{{ return_trans.sale.invoice_number }}</td>
+                            <td>
+                                {% if return_trans.customer %}
+                                    {{ return_trans.customer.name }}
+                                {% else %}
+                                    Walk-in
+                                {% endif %}
+                            </td>
+                            <td>{{ return_trans.primary_reason }}</td>
+                            <td class="text-end"><strong>GH₵ {{ return_trans.refund_amount|floatformat:2 }}</strong></td>
+                            <td>
+                                <span class="badge bg-{% if return_trans.status == 'processed' %}success{% elif return_trans.status == 'approved' %}info{% elif return_trans.status == 'pending' %}warning{% else %}danger{% endif %}">
+                                    {{ return_trans.get_status_display }}
+                                </span>
+                            </td>
+                            <td>
+                                <div class="btn-group btn-group-sm">
+                                    <a href="{% url 'return_complete' return_trans.id %}" class="btn btn-outline-primary" title="View">
+                                        <i class="fas fa-eye"></i>
+                                    </a>
+                                    {% if return_trans.status == 'processed' %}
+                                    <a href="{% url 'generate_return_receipt' return_trans.id %}" class="btn btn-outline-success" target="_blank" title="Receipt">
+                                        <i class="fas fa-receipt"></i>
+                                    </a>
+                                    {% endif %}
+                                    {% if profile.is_manager or profile.is_admin %}
+                                    {% if return_trans.status == 'pending' %}
+                                    <a href="{% url 'return_authorize' return_trans.id %}" class="btn btn-success" title="Approve or Reject">
+                                        <i class="fas fa-check"></i> Approve / Reject
+                                    </a>
+                                    {% endif %}
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="8" class="text-center text-muted">No returns found</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% if returns.has_other_pages %}
+        <div class="card-footer d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <span class="text-muted">Page {{ returns.number }} of {{ returns.paginator.num_pages }} ({{ returns.paginator.count }} total)</span>
+            <ul class="pagination pagination-sm mb-0">
+                {% if returns.has_previous %}<li class="page-item"><a class="page-link" href="?page={{ returns.previous_page_number }}{% if invoice_search %}&invoice_number={{ invoice_search|urlencode }}{% endif %}{% if date_filter %}&date_filter={{ date_filter }}{% endif %}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}{% if actual_date %}&actual_date={{ actual_date }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}">Previous</a></li>{% endif %}
+                {% if returns.has_next %}<li class="page-item"><a class="page-link" href="?page={{ returns.next_page_number }}{% if invoice_search %}&invoice_number={{ invoice_search|urlencode }}{% endif %}{% if date_filter %}&date_filter={{ date_filter }}{% endif %}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}{% if actual_date %}&actual_date={{ actual_date }}{% endif %}{% if status_filter %}&status={{ status_filter }}{% endif %}">Next</a></li>{% endif %}
+            </ul>
+        </div>
+        {% endif %}
+    </div>
+</div>
+<script>
+(function() {
+    const dateFilter = document.getElementById('dateFilter');
+    const dateFromGroup = document.getElementById('dateFromGroup');
+    const dateToGroup = document.getElementById('dateToGroup');
+    const actualDateInput = document.getElementById('actualDateInput');
+    
+    if (dateFilter) {
+        dateFilter.addEventListener('change', function() {
+            if (this.value === 'custom') {
+                dateFromGroup.style.display = 'block';
+                dateToGroup.style.display = 'block';
+                actualDateInput.style.display = 'none';
+            } else if (this.value === 'date') {
+                dateFromGroup.style.display = 'none';
+                dateToGroup.style.display = 'none';
+                actualDateInput.style.display = 'block';
+            } else {
+                dateFromGroup.style.display = 'none';
+                dateToGroup.style.display = 'none';
+                actualDateInput.style.display = 'none';
+            }
+        });
+    }
+})();
+</script>
+{% endblock %}

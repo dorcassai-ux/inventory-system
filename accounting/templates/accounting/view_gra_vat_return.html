@@ -1,0 +1,124 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}GRA VAT return {{ gra.period_start }} – {{ gra.period_end }}{% endblock %}
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Back Office{% endblock %}
+{% block role_styles %}<style>:root { --role-primary: #4a148c; --role-accent: #a5f3fc; }</style>{% endblock %}
+{% block sidebar_title %}Store Back Office{% endblock %}
+{% block sidebar_menu %}{% include 'core/manager/includes/manager_sidebar.html' %}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <h2><i class="fas fa-receipt me-2"></i>GRA VAT return</h2>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{% url 'vat_return_pdf' gra.pk %}" class="btn btn-dark" target="_blank" rel="noopener"><i class="fas fa-file-pdf me-1"></i>PDF</a>
+            <a href="{% url 'vat_return_edit' gra.pk %}" class="btn btn-outline-primary">Adjust / declare</a>
+            <a href="{% url 'vat_returns' %}" class="btn btn-outline-secondary">Back to list</a>
+        </div>
+    </div>
+
+    <div class="card mb-4 border-secondary">
+        <div class="card-header bg-light fw-semibold">Taxpayer snapshot & supply values (at generation)</div>
+        <div class="card-body row small">
+            <div class="col-md-6">
+                <p class="mb-1"><strong>Name:</strong> {{ gra.taxpayer_snapshot_name|default:"—" }}</p>
+                <p class="mb-1"><strong>TIN (snapshot):</strong> {{ gra.taxpayer_snapshot_tin|default:"—" }}</p>
+                <p class="mb-1"><strong>Strict supplier invoice for input:</strong> {% if gra.require_supplier_invoice_for_input %}Yes{% else %}No{% endif %}</p>
+            </div>
+            <div class="col-md-6">
+                <p class="mb-1"><strong>Total sales (all treatments):</strong> GH₵{{ gra.snapshot_total_sales_amount|floatformat:2 }}</p>
+                <p class="mb-1"><strong>Standard-rated taxable supplies:</strong> GH₵{{ gra.snapshot_taxable_supplies|floatformat:2 }}</p>
+                <p class="mb-1"><strong>Exempt / zero-rated sales:</strong> GH₵{{ gra.snapshot_exempt_zero_rated_sales|floatformat:2 }}</p>
+                <p class="mb-0"><strong>Purchase cost (movements in scope):</strong> GH₵{{ gra.snapshot_total_purchase_cost|floatformat:2 }}</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-6">
+            <div class="card h-100">
+                <div class="card-header">Period & scope</div>
+                <div class="card-body">
+                    <p class="mb-1"><strong>From:</strong> {{ gra.period_start|date:"F d, Y" }}</p>
+                    <p class="mb-1"><strong>To:</strong> {{ gra.period_end|date:"F d, Y" }}</p>
+                    <p class="mb-1"><strong>Type:</strong> {{ gra.get_period_type_display }}</p>
+                    <p class="mb-0"><strong>Business:</strong> {% if gra.business %}{{ gra.business.name }}{% else %}All businesses{% endif %}</p>
+                    {% if gra.vat_registration_number %}<p class="mb-0 mt-2 small text-muted">Reg: {{ gra.vat_registration_number }}</p>{% endif %}
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card h-100 border-primary">
+                <div class="card-header bg-primary text-white">Summary (Tax Management)</div>
+                <div class="card-body">
+                    <p class="mb-1"><strong>Output VAT (VAT-like):</strong> <span class="float-end">GH₵{{ gra.output_vat|floatformat:2 }}</span></p>
+                    <p class="mb-1 small text-muted">Other output levies: NHIL GH₵{{ gra.output_vat_nhil|floatformat:2 }}, GETFund/COVID GH₵{{ gra.output_vat_getfund|floatformat:2 }}, other GH₵{{ gra.output_levies_other|floatformat:2 }}</p>
+                    <hr>
+                    <p class="mb-1"><strong>Input VAT (inventory):</strong> <span class="float-end">GH₵{{ gra.input_vat_inventory|floatformat:2 }}</span></p>
+                    <p class="mb-1"><strong>Input VAT (expenses):</strong> <span class="float-end">GH₵{{ gra.input_vat_expenses|floatformat:2 }}</span></p>
+                    <p class="mb-1 small text-muted">Other purchase taxes (non–VAT-like): GH₵{{ gra.other_input_taxes|floatformat:2 }}</p>
+                    <hr>
+                    <p class="mb-1"><strong>Net VAT (output − input):</strong> <span class="float-end">GH₵{{ gra.net_vat_payable|floatformat:2 }}</span></p>
+                    <p class="mb-1"><strong>Adjustments:</strong> <span class="float-end">GH₵{{ gra.adjustments_total|floatformat:2 }}</span></p>
+                    <p class="mb-0"><strong>Final position:</strong> <span class="float-end fs-5 {% if gra.final_vat_position >= 0 %}text-success{% else %}text-danger{% endif %}">GH₵{{ gra.final_vat_position|floatformat:2 }}</span></p>
+                    <p class="mb-0 small text-muted mt-2">Output/input VAT from <strong>standard-rated</strong> sales and transaction tax lines only. Levies tracked separately.</p>
+                    {% if gra.declared_by_name or gra.declared_at %}
+                    <hr>
+                    <p class="mb-0 small"><strong>Declaration:</strong> {{ gra.declared_by_name|default:"—" }}{% if gra.declared_at %} — {{ gra.declared_at|date:"Y-m-d H:i" }}{% endif %}</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-lg-6">
+            <div class="card">
+                <div class="card-header">Output tax lines — standard-rated supplies (by name)</div>
+                <div class="card-body table-responsive p-0">
+                    <table class="table table-sm table-hover mb-0">
+                        <thead><tr><th>Tax</th><th>Category</th><th class="text-end">Amount</th></tr></thead>
+                        <tbody>
+                            {% for row in output_by_tax %}
+                            <tr>
+                                <td>{{ row.tax_name }}</td>
+                                <td><span class="badge bg-secondary">{{ row.tax_category }}</span></td>
+                                <td class="text-end">GH₵{{ row.total|floatformat:2 }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="3" class="text-muted text-center py-3">No sale tax lines in scope.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card">
+                <div class="card-header">Purchase / input tax lines (by name)</div>
+                <div class="card-body table-responsive p-0">
+                    <table class="table table-sm table-hover mb-0">
+                        <thead><tr><th>Tax</th><th>Category</th><th class="text-end">Amount</th></tr></thead>
+                        <tbody>
+                            {% for row in input_by_tax %}
+                            <tr>
+                                <td>{{ row.tax_name }}</td>
+                                <td><span class="badge bg-secondary">{{ row.tax_category }}</span></td>
+                                <td class="text-end">GH₵{{ row.total|floatformat:2 }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="3" class="text-muted text-center py-3">No purchase tax lines in scope.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% if gra.notes %}
+    <div class="card mt-3"><div class="card-body"><strong>Notes:</strong> {{ gra.notes }}</div></div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,1443 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Point of Sale - Inventory Management System{% endblock %}
+
+{% block role_name %}sales{% endblock %}
+{% block role_display %}Salesperson{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #0277bd;
+    --role-accent: #ff7043;
+    --role-primary-rgb: 2, 119, 189;
+}
+.product-card {
+    transition: transform 0.2s;
+    cursor: pointer;
+}
+.product-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+}
+.stock-low {
+    color: #dc3545;
+    font-weight: bold;
+}
+.stock-ok {
+    color: #28a745;
+}
+.cart-item-row {
+    border-bottom: 1px solid #eee;
+    padding: 8px 0;
+}
+.pos-cart-card {
+    margin-bottom: 56px; /* keep clear of fixed app bottombar */
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Salesperson{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_sales.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-cash-register me-2"></i>Point of Sale</h2>
+        <div class="btn-group">
+            <a href="{% url 'return_start' %}" class="btn btn-warning">
+                <i class="fas fa-undo me-2"></i>Returns
+            </a>
+            <button class="btn btn-outline-primary" id="loadDraftsBtn" data-bs-toggle="modal" data-bs-target="#draftsModal">
+                <i class="fas fa-file-alt me-2"></i>Drafts ({{ drafts|length }})
+            </button>
+            <a href="{% url 'dashboard' %}" class="btn btn-secondary">
+                <i class="fas fa-arrow-left me-2"></i>Back
+            </a>
+        </div>
+    </div>
+    <div id="offlineDraftStatus" class="alert alert-warning py-2 d-none" role="alert">
+        Offline draft queue: <strong id="offlineDraftCount">0</strong> pending. They will auto-sync when connection returns.
+    </div>
+
+    <!-- Customer Type: dropdown -->
+    <div class="card mb-3">
+        <div class="card-body py-2">
+            <div class="row align-items-center">
+                <div class="col-md-6">
+                    <label class="form-label mb-0"><strong>Customer type:</strong></label>
+                    <form id="customerTypeForm" class="d-inline">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="update_customer_type">
+                        <select name="customer_type_select" id="customerTypeSelect" class="form-select form-select-sm" style="max-width: 280px;">
+                            <option value="" data-group-id="" {% if not current_customer_group_id %}selected{% endif %}>Retail</option>
+                            {% for group in customer_groups %}
+                            <option value="group" data-group-id="{{ group.id }}" {% if current_customer_group_id == group.id %}selected{% endif %}>{{ group.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </form>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label mb-0"><strong>Barcode scan:</strong></label>
+                    <div class="input-group input-group-sm" style="max-width: 320px;">
+                        <span class="input-group-text"><i class="fas fa-barcode"></i></span>
+                        <input type="text" class="form-control" id="barcodeScanInput" placeholder="Scan barcode and press Enter">
+                    </div>
+                    <small class="text-muted d-block mt-1">Tip: keep the cursor here for continuous scanning.</small>
+                </div>
+            </div>
+            <div class="row align-items-center mt-2">
+                <div class="col-md-12">
+                    <label class="form-label mb-1"><strong>Show prices in:</strong></label>
+                    <div class="btn-group btn-group-sm" role="group">
+                        <a href="?pos_display_unit=retail" class="btn {% if pos_display_unit == 'retail' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Single (base)</a>
+                        <a href="?pos_display_unit=bulk" class="btn {% if pos_display_unit == 'bulk' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Bulk</a>
+                    </div>
+                    <div id="modeInfo" class="alert alert-info mb-0 py-2 mt-2">
+                        <small><i class="fas fa-info-circle me-1"></i><span id="modeDescription">{% if current_customer_group_id %}Prices from this customer type's linked price list.{% else %}Prices from Retail price list.{% endif %}</span></small>
+                    </div>
+                </div>
+            </div>
+            {% if not is_single_location_mode %}
+            <div class="row align-items-center border-top pt-2 mt-2">
+                <div class="col-md-12">
+                    <label class="form-label mb-0"><strong>Selling location (stock source):</strong></label>
+                    <select id="storageLocationSelect" class="form-select form-select-sm" style="max-width: 280px;">
+                        <option value="">-- Select location --</option>
+                        {% for loc in storage_locations %}
+                        <option value="{{ loc.id }}" {% if cart.pos_location_id == loc.id %}selected{% endif %}>{{ loc.name }} ({{ loc.get_location_type_display }})</option>
+                        {% endfor %}
+                    </select>
+                    <small class="text-muted d-block mt-1">Stock is deducted from this location at checkout. <strong>Warehouse</strong> is only a parent group; actual stock is in <strong>locations</strong> under it. Receiving is done in <strong>Inventory → Receive Stock</strong> into a <em>storage</em> location (e.g. Dry Storage); this dropdown is only for where to sell from.</small>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <!-- Product Selection Area -->
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <div class="row align-items-end g-3">
+                        <div class="col-12 col-sm-6 col-md-3">
+                            <label class="form-label mb-1 text-white small">Search</label>
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text"><i class="fas fa-search"></i></span>
+                                <input type="text" class="form-control" id="productSearch" placeholder="Product or barcode..." autofocus>
+                            </div>
+                        </div>
+                        <div class="col-6 col-sm-6 col-md-3">
+                            <label class="form-label mb-1 text-white small">Category</label>
+                            <select class="form-select form-select-sm" id="categoryFilter">
+                                <option value="">All</option>
+                                {% for category in categories %}
+                                <option value="{{ category.id }}">{{ category.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-6 col-sm-6 col-md-3">
+                            <label class="form-label mb-1 text-white small">Stock</label>
+                            <select class="form-select form-select-sm" id="stockLevelFilter">
+                                <option value="">All</option>
+                                <option value="available">In stock</option>
+                                <option value="low_stock">Low stock</option>
+                                <option value="out_of_stock">Out of stock</option>
+                            </select>
+                        </div>
+                        <div class="col-6 col-sm-6 col-md-3">
+                            <label class="form-label mb-1 text-white small">Quantity</label>
+                            <input type="number" class="form-control form-control-sm" id="posQuantity" min="0.001" step="0.001" value="1" title="Quantity to add when you click a product">
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="row g-2" id="productGrid">
+                        {% for item in products_with_prices %}
+                        {% with product=item.product price_info=item.price_info %}
+                        <div class="col-6 col-md-4 col-lg-3 col-xl-2">
+                            <div class="card h-100 product-card {{ price_info.stock_status }}"
+                                 data-product-id="{{ product.id }}"
+                                 data-category-id="{{ product.category_id|default:'' }}"
+                                 data-product-name="{{ product.name|lower }}"
+                                 data-barcode="{{ product.barcode|default:''|lower }}"
+                                 data-current-price="{{ price_info.price }}"
+                                 data-retail-price="{{ product.retail_price }}"
+                                 data-wholesale-price="{{ product.wholesale_price }}"
+                                 data-retail-stock="{{ product.retail_stock }}"
+                                 data-bulk-stock="{{ product.bulk_stock }}"
+                                 data-retail-unit="{{ product.retail_unit|default:'piece' }}"
+                                 data-bulk-unit="{{ product.bulk_unit|default:'box' }}"
+                                 data-conversion-factor="{{ product.conversion_factor }}"
+                                 data-unit-type="{{ price_info.unit_type }}"
+                                 data-unit-display="{{ price_info.unit_display }}"
+                                 data-stock-status="{{ price_info.stock_status }}"
+                                 data-stock="{{ price_info.stock }}">
+                                <div class="card-body text-center p-2">
+                                    <i class="fas fa-box fa-2x text-primary mb-2"></i>
+                                    <h6 class="card-title mb-1" style="font-size: 0.9rem;">{{ product.name|truncatewords:6 }}</h6>
+                                    <p class="mb-1 small text-muted">
+                                        Base: {{ product.retail_unit|default:"piece" }} &nbsp;|&nbsp; Bulk: {{ product.bulk_unit|default:"box" }}
+                                    </p>
+                                    <p class="mb-1" style="font-size: 0.85rem; font-weight: bold;">
+                                        GH₵ <span class="current-price-value">{{ price_info.price|floatformat:2 }}</span>
+                                        <small class="text-muted">/{{ price_info.unit_display }}</small>
+                                    </p>
+                                    <p class="mb-1" style="font-size: 0.75rem;">
+                                        Stock: <span class="current-stock-value">{{ price_info.stock|floatformat:2 }}</span> {{ price_info.unit_display }}
+                                    </p>
+                                    {% if price_info.stock_status == 'available' %}
+                                    <span class="badge bg-success mb-1">Available</span>
+                                    {% elif price_info.stock_status == 'low_stock' %}
+                                    <span class="badge bg-warning text-dark mb-1">Low stock</span>
+                                    {% else %}
+                                    <span class="badge bg-danger mb-1">Out of stock</span>
+                                    {% endif %}
+                                    <button type="button" class="btn btn-sm btn-primary w-100 add-to-cart-btn mt-1" data-product-id="{{ product.id }}" {% if price_info.stock_status == 'out_of_stock' %}disabled title="Insufficient stock"{% endif %}>
+                                        <i class="fas fa-plus me-1"></i>Add
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        {% endwith %}
+                        {% empty %}
+                        <div class="col-12">
+                            <div class="alert alert-info text-center">No products available.</div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Cart Area -->
+        <div class="col-md-4">
+            <div class="card pos-cart-card">
+                <div class="card-header bg-success text-white">
+                    <h6 class="mb-0"><i class="fas fa-shopping-cart me-2"></i>Current Sale</h6>
+                    <small>Cart ID: {{ cart.cart_id }}</small>
+                </div>
+                <div class="card-body">
+                    <div id="cartItems" style="max-height: 350px; overflow-y: auto;">
+                        {% if cart_items %}
+                            <table class="table table-sm table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Item</th>
+                                        <th>Qty</th>
+                                        <th>Unit price</th>
+                                        <th>Total</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for item in cart_items %}
+                                    <tr class="cart-item-row" data-item-id="{{ item.id }}">
+                                        <td style="font-size: 0.85rem;">{{ item.product.name|truncatewords:4 }}</td>
+                                        <td>
+                                            {% if item.unit_type == 'bulk' %}
+                                                {{ item.quantity|floatformat:2 }} {{ item.product.bulk_unit|default:"box" }}
+                                            {% else %}
+                                                {{ item.quantity|floatformat:2 }} {{ item.product.retail_unit|default:"piece" }}
+                                            {% endif %}
+                                        </td>
+                                        <td class="small">
+                                            {% if item.unit_type == 'bulk' %}
+                                                GH₵ {{ item.unit_price|default:0|floatformat:2 }}/{{ item.product.bulk_unit|default:"box" }}
+                                            {% else %}
+                                                GH₵ {{ item.unit_price|default:0|floatformat:2 }}/{{ item.product.retail_unit|default:"piece" }}
+                                            {% endif %}
+                                        </td>
+                                        <td>GH₵ {{ item.line_total|default:0|floatformat:2 }}</td>
+                                        <td>
+                                            <button class="btn btn-sm btn-danger remove-item-btn" data-item-id="{{ item.id }}">
+                                                <i class="fas fa-times"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        {% else %}
+                            <p class="text-muted text-center">Cart is empty</p>
+                        {% endif %}
+                    </div>
+                    <hr>
+                    <div class="small">
+                        <div class="d-flex justify-content-between mb-1">
+                            <span>Subtotal:</span>
+                            <strong id="subtotal">GH₵ {{ cart.subtotal|floatformat:2 }}</strong>
+                        </div>
+                        {% for tax in cart_tax_breakdown %}
+                        <div class="d-flex justify-content-between mb-1" data-tax-code="{{ tax.code }}">
+                            <span>{{ tax.name }}{% if tax.rate_percent is not None %} ({{ tax.rate_percent }}%){% endif %}:</span>
+                            <strong class="cart-tax-amount">GH₵ {{ tax.amount|floatformat:2 }}</strong>
+                        </div>
+                        {% endfor %}
+                        {% if cart.discount_amount > 0 %}
+                        <div class="d-flex justify-content-between mb-1 text-danger">
+                            <span>Discount:</span>
+                            <strong>-GH₵ {{ cart.discount_amount|floatformat:2 }}</strong>
+                        </div>
+                        {% endif %}
+                    </div>
+                    <hr>
+                    <div class="d-flex justify-content-between mb-3">
+                        <span><strong>Total:</strong></span>
+                        <strong class="fs-5 text-success" id="total">GH₵ {{ cart.total_amount|floatformat:2 }}</strong>
+                    </div>
+                    <div class="d-grid gap-2">
+                        <button class="btn btn-success" id="completeSaleBtn" {% if not cart_items %}disabled{% endif %}>
+                            <i class="fas fa-check me-2"></i>Complete Sale
+                        </button>
+                        <button class="btn btn-outline-primary" id="saveDraftBtn" {% if not cart_items %}disabled{% endif %}>
+                            <i class="fas fa-save me-2"></i>Save Draft
+                        </button>
+                        <button class="btn btn-outline-danger" id="clearCartBtn" {% if not cart_items %}disabled{% endif %}>
+                            <i class="fas fa-trash me-2"></i>Clear Cart
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Payment Modal - Appears automatically after clicking Complete Sale -->
+<div class="modal fade" id="paymentModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title"><i class="fas fa-money-bill-wave me-2"></i>Payment</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row mb-4">
+                    <div class="col-12 text-center">
+                        <h3 class="mb-0">Total Amount</h3>
+                        <h1 class="text-success mb-0" id="paymentTotal">GH₵ 0.00</h1>
+                    </div>
+                </div>
+                
+                <div class="card mb-3">
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <label class="form-label"><strong>Amount Paid (GH₵)</strong> <span class="text-danger">*</span></label>
+                            <input type="number" 
+                                   class="form-control form-control-lg text-center" 
+                                   id="amountPaidInput"
+                                   step="0.01" 
+                                   min="0.01"
+                                   value="0"
+                                   required
+                                   autofocus
+                                   oninput="calculatePaymentBalance()">
+                        </div>
+                        
+                        <div class="alert alert-info mb-0" id="paymentBalanceInfo">
+                            <div class="d-flex justify-content-between">
+                                <span><strong>Total:</strong></span>
+                                <span><strong id="displayTotal">GH₵ 0.00</strong></span>
+                            </div>
+                            <div class="d-flex justify-content-between mt-2">
+                                <span><strong>Amount Paid:</strong></span>
+                                <span><strong id="displayAmountPaid">GH₵ 0.00</strong></span>
+                            </div>
+                            <hr>
+                            <div class="d-flex justify-content-between">
+                                <span><strong id="balanceLabel">Balance:</strong></span>
+                                <span><strong id="displayBalance" class="text-danger">GH₵ 0.00</strong></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="exactPaymentSection" style="display: none;">
+                    <div class="alert alert-success text-center">
+                        <i class="fas fa-check-circle me-2"></i><strong>Exact Payment - Ready to Complete</strong>
+                    </div>
+                </div>
+                
+                <div id="overpaymentSection" style="display: none;">
+                    <div class="alert alert-warning text-center">
+                        <i class="fas fa-coins me-2"></i><strong>Change Due: <span id="changeAmount">GH₵ 0.00</span></strong>
+                    </div>
+                </div>
+                
+                <div id="underpaymentSection" style="display: none;">
+                    <div class="alert alert-danger text-center">
+                        <i class="fas fa-exclamation-triangle me-2"></i><strong>Underpayment Detected - Credit Sale Required</strong>
+                        <p class="mb-0 mt-2">Remaining Balance: <span id="remainingBalanceAmount">GH₵ 0.00</span></p>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel Sale</button>
+                <button type="button" class="btn btn-success" id="processCashPaymentBtn" style="display: none;" onclick="processCashPayment()">
+                    <i class="fas fa-print me-2"></i>Complete & Print Receipt
+                </button>
+                <button type="button" class="btn btn-primary" id="processCreditSaleBtn" style="display: none;" onclick="openCustomerModal()">
+                    <i class="fas fa-user-plus me-2"></i>Process Credit Sale
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Customer Modal for Credit Sales -->
+<div class="modal fade" id="customerModal" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title"><i class="fas fa-user me-2"></i>Customer Information - Credit Sale</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="customerForm">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="alert alert-info">
+                        <strong>Partial Payment - Credit Sale</strong><br>
+                        Amount Paid: <span id="creditAmountPaid">GH₵ 0.00</span><br>
+                        Remaining Balance: <span id="creditRemainingBalance">GH₵ 0.00</span>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Select Existing Customer</label>
+                            <select class="form-select" name="customer" id="creditCustomerSelect" onchange="toggleCustomerFields(); updateSalesModeFromCustomer()">
+                                <option value="">-- Select Customer --</option>
+                                {% for customer in customers %}
+                                <option value="{{ customer.id }}" 
+                                        data-credit-limit="{{ customer.credit_limit }}" 
+                                        data-balance="{{ customer.outstanding_balance }}"
+                                        data-customer-type="{{ customer.customer_type }}"
+                                        data-group-id="{{ customer.group_id|default:'' }}">
+                                    {{ customer.name }} 
+                                    {% if customer.customer_type == 'wholesale' %}(Wholesale){% endif %}
+                                    {% if customer.outstanding_balance > 0 %}(Balance: GH₵ {{ customer.outstanding_balance|floatformat:2 }}){% endif %}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Or Create New Customer</label>
+                            <button type="button" class="btn btn-outline-primary w-100" onclick="showNewCustomerFields()">
+                                <i class="fas fa-user-plus me-2"></i>New Customer
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div id="newCustomerFields" style="display: none;">
+                        <hr>
+                        <h6>New Customer Details</h6>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Customer Name <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" name="new_customer_name" id="newCustomerName">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Phone Number</label>
+                                <input type="text" class="form-control" name="new_customer_phone" id="newCustomerPhone">
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Email</label>
+                                <input type="email" class="form-control" name="new_customer_email" id="newCustomerEmail">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Credit Limit (GH₵)</label>
+                                <input type="number" class="form-control" name="new_customer_credit_limit" step="0.01" min="0" value="0">
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Address</label>
+                            <textarea class="form-control" name="new_customer_address" rows="2"></textarea>
+                        </div>
+                    </div>
+                    
+                    <div id="existingCustomerInfo" style="display: none;">
+                        <hr>
+                        <div class="alert alert-warning">
+                            <strong>Customer Credit Status:</strong><br>
+                            Credit Limit: <span id="customerCreditLimit">GH₵ 0.00</span><br>
+                            Current Balance: <span id="customerCurrentBalance">GH₵ 0.00</span><br>
+                            Available Credit: <span id="customerAvailableCredit">GH₵ 0.00</span>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Payment Terms</label>
+                        <select class="form-select" name="payment_terms" id="paymentTerms">
+                            <option value="30">Net 30 days</option>
+                            <option value="15">Net 15 days</option>
+                            <option value="60">Net 60 days</option>
+                            <option value="90">Net 90 days</option>
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Notes</label>
+                        <textarea class="form-control" name="notes" rows="2" placeholder="Additional notes about this credit sale..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeCustomerModal()">Cancel</button>
+                    <button type="button" class="btn btn-primary" onclick="processCreditSale()">
+                        <i class="fas fa-check me-2"></i>Process Credit Sale & Print Receipt
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Save Draft Modal -->
+<div class="modal fade" id="saveDraftModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="fas fa-save me-2"></i>Save Draft</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="saveDraftForm">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Customer</label>
+                        <select class="form-select" name="customer">
+                            <option value="">No Customer</option>
+                            {% for customer in customers %}
+                            <option value="{{ customer.id }}">{{ customer.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Customer Name</label>
+                        <input type="text" class="form-control" name="customer_name" placeholder="Enter customer name">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Notes</label>
+                        <textarea class="form-control" name="notes" rows="3" placeholder="Draft notes..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save me-2"></i>Save Draft
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Drafts Modal -->
+<div class="modal fade" id="draftsModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="fas fa-file-alt me-2"></i>Saved Drafts</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                {% if drafts %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Draft ID</th>
+                                <th>Customer</th>
+                                <th>Items</th>
+                                <th>Total</th>
+                                <th>Updated</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for draft in drafts %}
+                            <tr>
+                                <td>{{ draft.draft_id }}</td>
+                                <td>
+                                    {% if draft.customer_name %}
+                                        {{ draft.customer_name }}
+                                    {% elif draft.customer %}
+                                        {{ draft.customer.name }}
+                                    {% else %}
+                                        Walk-in
+                                    {% endif %}
+                                </td>
+                                <td>{{ draft.item_count }}</td>
+                                <td>GH₵ {{ draft.total_amount|floatformat:2 }}</td>
+                                <td>{{ draft.updated_at|date:"M d, Y H:i" }}</td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        <a href="{% url 'resume_draft' draft.draft_id %}" class="btn btn-primary">
+                                            <i class="fas fa-play me-1"></i>Resume
+                                        </a>
+                                        <button class="btn btn-danger delete-draft-btn" data-draft-id="{{ draft.draft_id }}">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="alert alert-info text-center">No saved drafts.</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const addToCartUrl = "{% url 'add_to_cart' %}";
+const removeFromCartUrlBase = "{% url 'remove_from_cart' 999 %}";
+const clearCartUrl = "{% url 'clear_cart' %}";
+const completeSaleUrl = "{% url 'complete_sale' %}";
+const saveDraftUrl = "{% url 'save_draft' %}";
+const csrfToken = "{{ csrf_token }}";
+const OFFLINE_DRAFT_QUEUE_KEY = 'pos_offline_draft_queue_v1';
+
+function getOfflineDraftQueue() {
+    try {
+        const raw = localStorage.getItem(OFFLINE_DRAFT_QUEUE_KEY);
+        return raw ? JSON.parse(raw) : [];
+    } catch (err) {
+        console.error('Offline queue parse error:', err);
+        return [];
+    }
+}
+
+function setOfflineDraftQueue(queue) {
+    localStorage.setItem(OFFLINE_DRAFT_QUEUE_KEY, JSON.stringify(queue));
+    updateOfflineDraftStatus();
+}
+
+function updateOfflineDraftStatus() {
+    const queue = getOfflineDraftQueue();
+    const wrap = document.getElementById('offlineDraftStatus');
+    const count = document.getElementById('offlineDraftCount');
+    if (!wrap || !count) return;
+    count.textContent = String(queue.length);
+    wrap.classList.toggle('d-none', queue.length === 0);
+}
+
+function enqueueOfflineDraft(payload) {
+    const queue = getOfflineDraftQueue();
+    queue.push({
+        id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+        payload,
+        queued_at: new Date().toISOString()
+    });
+    setOfflineDraftQueue(queue);
+}
+
+async function postDraftPayload(payload) {
+    const formData = new FormData();
+    Object.entries(payload).forEach(([k, v]) => formData.append(k, v || ''));
+    const response = await fetch(saveDraftUrl, {
+        method: 'POST',
+        headers: { 'X-CSRFToken': csrfToken },
+        body: formData
+    });
+    const data = await response.json();
+    if (!data.success) {
+        throw new Error(data.error || 'Could not save draft');
+    }
+    return data;
+}
+
+async function flushOfflineDraftQueue() {
+    if (!navigator.onLine) return;
+    let queue = getOfflineDraftQueue();
+    if (!queue.length) return;
+    const remaining = [];
+    let synced = 0;
+    for (const item of queue) {
+        try {
+            await postDraftPayload(item.payload);
+            synced += 1;
+        } catch (err) {
+            remaining.push(item, ...queue.slice(queue.indexOf(item) + 1));
+            break;
+        }
+    }
+    setOfflineDraftQueue(remaining);
+    if (synced > 0) {
+        showNotification(`Synced ${synced} offline draft(s).`, 'success');
+    }
+}
+
+// Customer type: dropdown — reload page to apply prices
+let currentSalesMode = '{{ current_customer_type }}' === 'wholesale' ? 'bulk' : 'retail';
+
+const customerTypeSelect = document.getElementById('customerTypeSelect');
+if (customerTypeSelect) {
+    customerTypeSelect.addEventListener('change', function() {
+        const opt = this.options[this.selectedIndex];
+        const groupId = opt ? (opt.dataset.groupId || '') : '';
+        const customerType = groupId ? 'wholesale' : 'retail';
+        currentSalesMode = groupId ? 'bulk' : 'retail';
+        const formData = new FormData(document.getElementById('customerTypeForm'));
+        formData.set('customer_type', customerType);
+        formData.set('customer_group_id', groupId);
+        fetch('{% url "pos" %}', {
+            method: 'POST',
+            headers: { 'X-CSRFToken': csrfToken },
+            body: new URLSearchParams(formData)
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            }
+        })
+        .catch(err => console.error('Error updating customer type:', err));
+    });
+}
+
+// Storage location (multi-location mode): update cart when selection changes
+const storageLocationSelect = document.getElementById('storageLocationSelect');
+if (storageLocationSelect) {
+    storageLocationSelect.addEventListener('change', function() {
+        const locId = this.value;
+        if (!locId) return;
+        const formData = new FormData();
+        formData.set('storage_location_id', locId);
+        formData.set('csrfmiddlewaretoken', csrfToken);
+        fetch('{% url "update_cart_storage_location" %}', {
+            method: 'POST',
+            headers: { 'X-CSRFToken': csrfToken },
+            body: new URLSearchParams(formData)
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                showNotification('Storage location updated: ' + (data.location_name || ''), 'success');
+            } else {
+                showNotification(data.error || 'Failed to update location', 'error');
+            }
+        })
+        .catch(err => { console.error(err); showNotification('Error updating storage location', 'error'); });
+    });
+}
+
+function applyProductFilters() {
+    const searchTerm = (document.getElementById('productSearch').value || '').trim().toLowerCase();
+    const stockFilter = (document.getElementById('stockLevelFilter') && document.getElementById('stockLevelFilter').value) || '';
+    const categoryFilter = (document.getElementById('categoryFilter') && document.getElementById('categoryFilter').value) || '';
+    document.querySelectorAll('.product-card').forEach(card => {
+        const productName = (card.dataset.productName || (card.querySelector('.card-title') || {}).textContent || '').toLowerCase();
+        const barcode = (card.dataset.barcode || '').toLowerCase();
+        const matchesSearch = !searchTerm || productName.includes(searchTerm) || (barcode && barcode.includes(searchTerm));
+        const cardCategoryId = String(card.dataset.categoryId || '');
+        const matchesCategory = !categoryFilter || cardCategoryId === String(categoryFilter);
+        const status = (card.dataset.stockStatus || '').trim();
+        const matchesStock = !stockFilter || status === stockFilter;
+        const col = card.parentElement;
+        if (col) {
+            col.style.display = (matchesSearch && matchesCategory && matchesStock) ? '' : 'none';
+        }
+    });
+}
+
+// Barcode scan: exact match -> add to cart (deducts stock on checkout)
+function handleBarcodeScan(rawCode) {
+    const code = (rawCode || '').trim().toLowerCase();
+    if (!code) return;
+    const productCard = document.querySelector(`.product-card[data-barcode="${CSS.escape(code)}"]`);
+    const qtyInput = document.getElementById('posQuantity');
+    const quantity = parseFloat(qtyInput && qtyInput.value ? qtyInput.value : 1) || 1;
+    const addByCard = (card) => {
+        const addBtn = card.querySelector('.add-to-cart-btn');
+        if (addBtn && addBtn.disabled) {
+            showNotification('Insufficient stock. This product is out of stock.', 'error');
+            return;
+        }
+        const productId = card.dataset.productId;
+        const unitType = card.dataset.unitType || (currentSalesMode === 'bulk' ? 'bulk' : 'retail');
+        addToCart(productId, quantity, unitType);
+    };
+
+    if (productCard) {
+        addByCard(productCard);
+        return;
+    }
+
+    // Fallback: query backend so scanner still works even if item card is not visible.
+    fetch(`{% url 'pos_products_search' %}?q=${encodeURIComponent(code)}`)
+        .then(r => r.json())
+        .then(data => {
+            const products = (data && data.products) ? data.products : [];
+            if (!products.length) {
+                showNotification('Barcode not found: ' + code, 'error');
+                return;
+            }
+            const p = products[0];
+            const unitType = (currentSalesMode === 'bulk') ? 'bulk' : 'retail';
+            addToCart(p.id, quantity, unitType);
+        })
+        .catch(err => {
+            console.error(err);
+            showNotification('Could not resolve scanned barcode. Check connection.', 'error');
+        });
+}
+
+const barcodeScanInput = document.getElementById('barcodeScanInput');
+if (barcodeScanInput) {
+    barcodeScanInput.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter' || e.key === 'Tab') {
+            e.preventDefault();
+            const code = this.value;
+            this.value = '';
+            handleBarcodeScan(code);
+        }
+    });
+    // Keep scanner workflow smooth: focus scan field after page load.
+    window.setTimeout(() => barcodeScanInput.focus(), 200);
+}
+
+// Product search
+document.getElementById('productSearch').addEventListener('input', applyProductFilters);
+
+// Category dropdown: filter products by category
+const categoryFilterEl = document.getElementById('categoryFilter');
+if (categoryFilterEl) {
+    categoryFilterEl.addEventListener('change', applyProductFilters);
+}
+
+// Stock dropdown: All | In stock | Low stock | Out of stock
+const stockLevelFilter = document.getElementById('stockLevelFilter');
+if (stockLevelFilter) {
+    stockLevelFilter.addEventListener('change', applyProductFilters);
+}
+
+// Add to cart: use quantity from the textbox on top of the product list
+document.querySelectorAll('.add-to-cart-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+        if (this.disabled) {
+            showNotification('Insufficient stock. This product is out of stock.', 'error');
+            return;
+        }
+        const productId = this.dataset.productId;
+        const productCard = this.closest('.product-card');
+        const stockStatus = productCard.dataset.stockStatus || '';
+        if (stockStatus === 'out_of_stock') {
+            showNotification('Insufficient stock. This product is out of stock.', 'error');
+            return;
+        }
+        const qtyInput = document.getElementById('posQuantity');
+        const quantity = parseFloat(qtyInput && qtyInput.value ? qtyInput.value : 1) || 1;
+        const unitType = productCard.dataset.unitType || (currentSalesMode === 'bulk' ? 'bulk' : 'retail');
+        addToCart(productId, quantity, unitType);
+    });
+});
+
+function showQuantityModal(productId, productCard) {
+    const unitType = currentSalesMode === 'bulk' ? 'bulk' : 'retail';
+    const price = unitType === 'bulk' 
+        ? parseFloat(productCard.dataset.wholesalePrice) 
+        : parseFloat(productCard.dataset.retailPrice);
+    const stock = unitType === 'bulk'
+        ? parseFloat(productCard.dataset.bulkStock)
+        : parseFloat(productCard.dataset.retailStock);
+    const unit = unitType === 'bulk'
+        ? productCard.dataset.bulkUnit
+        : productCard.dataset.retailUnit;
+    const productName = productCard.querySelector('.card-title').textContent.trim();
+    
+    // Create or update modal
+    let modal = document.getElementById('quantityModal');
+    if (!modal) {
+        modal = document.createElement('div');
+        modal.className = 'modal fade';
+        modal.id = 'quantityModal';
+        modal.innerHTML = `
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Add to Cart</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p><strong id="modalProductName"></strong></p>
+                        <div class="mb-3">
+                            <label class="form-label">Quantity <span id="modalUnit"></span></label>
+                            <input type="number" class="form-control" id="modalQuantity" step="0.001" min="0.001" value="1">
+                            <small class="text-muted" id="modalStockInfo"></small>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Price per Unit</label>
+                            <input type="text" class="form-control" id="modalPrice" readonly>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Total</label>
+                            <input type="text" class="form-control fw-bold" id="modalTotal" readonly>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="button" class="btn btn-primary" id="confirmAddToCart">Add to Cart</button>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modal);
+        
+        // Setup event listeners
+        document.getElementById('modalQuantity').addEventListener('input', function() {
+            updateModalTotal();
+        });
+        
+        document.getElementById('confirmAddToCart').addEventListener('click', function() {
+            const qty = parseFloat(document.getElementById('modalQuantity').value) || 0;
+            if (qty > 0) {
+                addToCart(productId, qty);
+                const bsModal = bootstrap.Modal.getInstance(modal);
+                bsModal.hide();
+            }
+        });
+    }
+    
+    // Update modal content
+    document.getElementById('modalProductName').textContent = productName;
+    document.getElementById('modalUnit').textContent = `(${unit})`;
+    document.getElementById('modalStockInfo').textContent = `Available: ${stock.toFixed(2)} ${unit}`;
+    document.getElementById('modalPrice').value = `GH₵ ${price.toFixed(2)}`;
+    document.getElementById('modalQuantity').value = 1;
+    document.getElementById('modalQuantity').min = 0.001;
+    document.getElementById('modalQuantity').max = stock;
+    
+    updateModalTotal();
+    
+    // Show modal
+    const bsModal = new bootstrap.Modal(modal);
+    bsModal.show();
+}
+
+function updateModalTotal() {
+    const qty = parseFloat(document.getElementById('modalQuantity').value) || 0;
+    const price = parseFloat(document.getElementById('modalPrice').value.replace('GH₵', '').trim()) || 0;
+    const total = qty * price;
+    document.getElementById('modalTotal').value = `GH₵ ${total.toFixed(2)}`;
+}
+
+function addToCart(productId, quantity = 1, unitTypeFromCard = null) {
+    const productCard = document.querySelector(`.product-card[data-product-id="${productId}"]`);
+    if (!productCard) {
+        showNotification('Product not found', 'error');
+        return;
+    }
+    // Use card's unit type (matches displayed price) or fall back to current sales mode
+    const unitType = unitTypeFromCard || productCard.dataset.unitType || (currentSalesMode === 'bulk' ? 'bulk' : 'retail');
+    
+    if (quantity <= 0) {
+        showNotification('Enter a valid quantity', 'error');
+        return;
+    }
+    
+    // Min bulk/base unit is for inventory reorder and break bulk, not for POS — allow any positive quantity
+    const customerType = currentSalesMode === 'bulk' ? 'wholesale' : 'retail';
+    if (customerType === 'wholesale' && unitType === 'retail') {
+        showNotification('Wholesale mode: add in bulk units (boxes). Switch to Retail for pieces.', 'error');
+        return;
+    }
+    
+    fetch(addToCartUrl, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'X-CSRFToken': csrfToken
+        },
+        body: `product_id=${productId}&quantity=${quantity}&discount=0&unit_type=${unitType}&customer_type=${customerType}`
+    })
+    .then(response => {
+        const contentType = response.headers.get('content-type');
+        const isJson = contentType && contentType.includes('application/json');
+        if (isJson) {
+            return response.json().then(data => {
+                if (data.success) {
+                    showNotification(data.message, 'success');
+                    location.reload(); // Reload to show updated cart
+                } else {
+                    showNotification(data.error || 'Could not add to cart', 'error');
+                }
+            });
+        }
+        if (!response.ok) {
+            showNotification('Server error. Please try again.', 'error');
+        }
+    })
+    .catch(error => {
+        showNotification('Error adding to cart. Check connection and try again.', 'error');
+        console.error('Add to cart error:', error);
+    });
+}
+
+// Remove from cart
+document.querySelectorAll('.remove-item-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+        const itemId = this.dataset.itemId;
+        removeFromCart(itemId);
+    });
+});
+
+function removeFromCart(itemId) {
+    const url = removeFromCartUrlBase.replace('999', itemId);
+    fetch(url, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': csrfToken
+        }
+    })
+    .then(response => {
+        // Check if response is JSON
+        const contentType = response.headers.get('content-type');
+        if (contentType && contentType.includes('application/json')) {
+            return response.json();
+        } else {
+            // If not JSON, it's probably an HTML error page
+            return response.text().then(text => {
+                console.error('Non-JSON response:', text.substring(0, 200));
+                throw new Error('Server returned HTML instead of JSON. Check console for details.');
+            });
+        }
+    })
+    .then(data => {
+        if (data.success) {
+            showNotification(data.message, 'success');
+            setTimeout(() => location.reload(), 500);
+        } else {
+            showNotification(data.error || 'Error removing item', 'error');
+        }
+    })
+    .catch(error => {
+        showNotification('Error removing item: ' + error.message, 'error');
+        console.error('Remove cart error:', error);
+    });
+}
+
+// Global variables for payment processing
+let currentSaleTotal = 0;
+let currentSaleData = null;
+
+// Complete sale - opens payment modal
+document.getElementById('completeSaleBtn').addEventListener('click', function() {
+    // Get cart total
+    const cartTotal = parseFloat('{{ cart.total_amount }}') || 0;
+    if (cartTotal <= 0) {
+        showNotification('Cart is empty!', 'error');
+        return;
+    }
+    
+    currentSaleTotal = cartTotal;
+    
+    // Update payment modal with total
+    document.getElementById('paymentTotal').textContent = 'GH₵ ' + cartTotal.toFixed(2);
+    document.getElementById('displayTotal').textContent = 'GH₵ ' + cartTotal.toFixed(2);
+    document.getElementById('amountPaidInput').value = '';
+    document.getElementById('amountPaidInput').focus();
+    
+    // Reset all sections
+    document.getElementById('exactPaymentSection').style.display = 'none';
+    document.getElementById('overpaymentSection').style.display = 'none';
+    document.getElementById('underpaymentSection').style.display = 'none';
+    document.getElementById('processCashPaymentBtn').style.display = 'none';
+    document.getElementById('processCreditSaleBtn').style.display = 'none';
+    
+    // Show payment modal
+    const paymentModal = new bootstrap.Modal(document.getElementById('paymentModal'));
+    paymentModal.show();
+    
+    // Calculate initial balance
+    calculatePaymentBalance();
+});
+
+// Calculate payment balance in real-time
+function calculatePaymentBalance() {
+    const total = currentSaleTotal;
+    const amountPaid = parseFloat(document.getElementById('amountPaidInput').value) || 0;
+    const balance = total - amountPaid;
+    const change = amountPaid > total ? amountPaid - total : 0;
+    
+    // Update display
+    document.getElementById('displayAmountPaid').textContent = 'GH₵ ' + amountPaid.toFixed(2);
+    
+    // Hide all sections first
+    document.getElementById('exactPaymentSection').style.display = 'none';
+    document.getElementById('overpaymentSection').style.display = 'none';
+    document.getElementById('underpaymentSection').style.display = 'none';
+    document.getElementById('processCashPaymentBtn').style.display = 'none';
+    document.getElementById('processCreditSaleBtn').style.display = 'none';
+    
+    if (amountPaid === 0) {
+        // No payment entered yet
+        document.getElementById('balanceLabel').textContent = 'Balance:';
+        document.getElementById('displayBalance').textContent = 'GH₵ ' + total.toFixed(2);
+        document.getElementById('displayBalance').className = 'text-danger';
+    } else if (amountPaid === total) {
+        // Exact payment
+        document.getElementById('balanceLabel').textContent = 'Balance:';
+        document.getElementById('displayBalance').textContent = 'GH₵ 0.00';
+        document.getElementById('displayBalance').className = 'text-success';
+        document.getElementById('exactPaymentSection').style.display = 'block';
+        document.getElementById('processCashPaymentBtn').style.display = 'block';
+    } else if (amountPaid > total) {
+        // Overpayment - change due
+        document.getElementById('balanceLabel').textContent = 'Change Due:';
+        document.getElementById('displayBalance').textContent = 'GH₵ ' + change.toFixed(2);
+        document.getElementById('displayBalance').className = 'text-warning';
+        document.getElementById('changeAmount').textContent = 'GH₵ ' + change.toFixed(2);
+        document.getElementById('overpaymentSection').style.display = 'block';
+        document.getElementById('processCashPaymentBtn').style.display = 'block';
+    } else {
+        // Underpayment - credit sale required
+        document.getElementById('balanceLabel').textContent = 'Remaining Balance:';
+        document.getElementById('displayBalance').textContent = 'GH₵ ' + Math.abs(balance).toFixed(2);
+        document.getElementById('displayBalance').className = 'text-danger';
+        document.getElementById('remainingBalanceAmount').textContent = 'GH₵ ' + Math.abs(balance).toFixed(2);
+        document.getElementById('underpaymentSection').style.display = 'block';
+        document.getElementById('processCreditSaleBtn').style.display = 'block';
+    }
+}
+
+// Process cash payment (exact or overpayment)
+function processCashPayment() {
+    const amountPaid = parseFloat(document.getElementById('amountPaidInput').value) || 0;
+    const total = currentSaleTotal;
+    const change = amountPaid > total ? amountPaid - total : 0;
+    
+    if (amountPaid < total) {
+        showNotification('Payment amount is less than total!', 'error');
+        return;
+    }
+    
+    // Prepare sale data
+    const saleData = {
+        customer: '',
+        customer_name: 'Walk-in Customer',
+        payment_method: 'cash',
+        discount_amount: 0,
+        notes: '',
+        amount_paid: amountPaid,
+        change_amount: change
+    };
+    
+    // Complete the sale
+    completeSaleTransaction(saleData);
+}
+
+// Open customer modal for credit sale
+function openCustomerModal() {
+    const amountPaid = parseFloat(document.getElementById('amountPaidInput').value) || 0;
+    const total = currentSaleTotal;
+    const remainingBalance = total - amountPaid;
+    
+    if (amountPaid >= total) {
+        showNotification('Payment is sufficient. Use cash payment instead.', 'error');
+        return;
+    }
+    
+    // Update credit sale info
+    document.getElementById('creditAmountPaid').textContent = 'GH₵ ' + amountPaid.toFixed(2);
+    document.getElementById('creditRemainingBalance').textContent = 'GH₵ ' + remainingBalance.toFixed(2);
+    
+    // Hide payment modal and show customer modal
+    bootstrap.Modal.getInstance(document.getElementById('paymentModal')).hide();
+    const customerModal = new bootstrap.Modal(document.getElementById('customerModal'));
+    customerModal.show();
+}
+
+// Toggle customer fields
+function updateSalesModeFromCustomer() {
+    const select = document.getElementById('creditCustomerSelect');
+    if (!select || !select.value) return;
+    
+    const selectedOption = select.options[select.selectedIndex];
+    const customerType = selectedOption.dataset.customerType;
+    const groupId = (selectedOption.dataset.groupId || '').toString();
+    
+    if (customerType === 'wholesale') {
+        currentSalesMode = 'bulk';
+        const typeSelect = document.getElementById('customerTypeSelect');
+        if (typeSelect) {
+            const opts = typeSelect.options;
+            for (let i = 0; i < opts.length; i++) {
+                if ((opts[i].dataset.groupId || '') === groupId) {
+                    typeSelect.selectedIndex = i;
+                    typeSelect.dispatchEvent(new Event('change'));
+                    break;
+                }
+            }
+            if (groupId && typeSelect.value !== 'group') {
+                const firstGroup = Array.from(opts).find(o => o.dataset.groupId);
+                if (firstGroup) {
+                    typeSelect.selectedIndex = Array.from(opts).indexOf(firstGroup);
+                    typeSelect.dispatchEvent(new Event('change'));
+                }
+            }
+        }
+        showNotification('Switched to wholesale pricing for selected customer', 'info');
+    }
+}
+
+function toggleCustomerFields() {
+    const select = document.getElementById('creditCustomerSelect');
+    const selectedOption = select.options[select.selectedIndex];
+    
+    if (select.value) {
+        // Existing customer selected
+        document.getElementById('newCustomerFields').style.display = 'none';
+        document.getElementById('existingCustomerInfo').style.display = 'block';
+        
+        const creditLimit = parseFloat(selectedOption.dataset.creditLimit) || 0;
+        const currentBalance = parseFloat(selectedOption.dataset.balance) || 0;
+        const availableCredit = creditLimit - currentBalance;
+        
+        document.getElementById('customerCreditLimit').textContent = 'GH₵ ' + creditLimit.toFixed(2);
+        document.getElementById('customerCurrentBalance').textContent = 'GH₵ ' + currentBalance.toFixed(2);
+        document.getElementById('customerAvailableCredit').textContent = 'GH₵ ' + availableCredit.toFixed(2);
+    } else {
+        document.getElementById('newCustomerFields').style.display = 'none';
+        document.getElementById('existingCustomerInfo').style.display = 'none';
+    }
+}
+
+// Show new customer fields
+function showNewCustomerFields() {
+    document.getElementById('creditCustomerSelect').value = '';
+    document.getElementById('newCustomerFields').style.display = 'block';
+    document.getElementById('existingCustomerInfo').style.display = 'none';
+}
+
+// Close customer modal and return to payment modal
+function closeCustomerModal() {
+    bootstrap.Modal.getInstance(document.getElementById('customerModal')).hide();
+    const paymentModal = new bootstrap.Modal(document.getElementById('paymentModal'));
+    paymentModal.show();
+}
+
+// Process credit sale
+function processCreditSale() {
+    const amountPaid = parseFloat(document.getElementById('amountPaidInput').value) || 0;
+    const total = currentSaleTotal;
+    const remainingBalance = total - amountPaid;
+    
+    const customerId = document.getElementById('creditCustomerSelect').value;
+    const newCustomerName = document.getElementById('newCustomerName').value;
+    
+    if (!customerId && !newCustomerName) {
+        showNotification('Please select or create a customer', 'error');
+        return;
+    }
+    
+    // Prepare sale data
+    const saleData = {
+        customer: customerId || '',
+        customer_name: newCustomerName || '',
+        payment_method: 'credit',
+        discount_amount: 0,
+        notes: document.querySelector('#customerForm textarea[name="notes"]').value,
+        amount_paid: amountPaid,
+        remaining_balance: remainingBalance,
+        payment_terms: document.getElementById('paymentTerms').value,
+        // New customer data if creating
+        new_customer_name: newCustomerName,
+        new_customer_phone: document.getElementById('newCustomerPhone').value,
+        new_customer_email: document.getElementById('newCustomerEmail').value,
+        new_customer_credit_limit: document.querySelector('#customerForm input[name="new_customer_credit_limit"]').value
+    };
+    
+    // Complete the sale
+    completeSaleTransaction(saleData);
+}
+
+// Complete sale transaction
+function completeSaleTransaction(saleData) {
+    // Prepare form data
+    const formData = new FormData();
+    formData.append('customer', saleData.customer || '');
+    formData.append('customer_name', saleData.customer_name || '');
+    formData.append('payment_method', saleData.payment_method);
+    formData.append('discount_amount', saleData.discount_amount || 0);
+    formData.append('notes', saleData.notes || '');
+    formData.append('amount_paid', saleData.amount_paid);
+    formData.append('change_amount', saleData.change_amount || 0);
+    
+    // Add new customer data if creating
+    if (saleData.new_customer_name) {
+        formData.append('new_customer_name', saleData.new_customer_name);
+        formData.append('new_customer_phone', saleData.new_customer_phone || '');
+        formData.append('new_customer_email', saleData.new_customer_email || '');
+        formData.append('new_customer_credit_limit', saleData.new_customer_credit_limit || 0);
+        formData.append('new_customer_address', document.querySelector('#customerForm textarea[name="new_customer_address"]')?.value || '');
+    }
+    
+    // Add payment terms for credit sales
+    if (saleData.payment_terms) {
+        formData.append('payment_terms', saleData.payment_terms);
+    }
+    
+    // Show loading
+    showNotification('Processing sale...', 'success');
+    
+    fetch(completeSaleUrl, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': csrfToken
+        },
+        body: formData
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            // Close modals
+            bootstrap.Modal.getInstance(document.getElementById('paymentModal')).hide();
+            if (document.getElementById('customerModal').classList.contains('show')) {
+                bootstrap.Modal.getInstance(document.getElementById('customerModal')).hide();
+            }
+            
+            showNotification('Sale completed successfully! Opening receipt...', 'success');
+            var receiptUrl = "{% url 'generate_sale_receipt' 0 %}".replace('0', data.sale_id);
+            var posUrl = "{% url 'pos' %}";
+            window.open(receiptUrl, 'Receipt', 'width=340,height=600,scrollbars=yes');
+            setTimeout(function() {
+                window.location.href = posUrl;
+            }, 800);
+        } else {
+            showNotification(data.error || 'Payment could not be completed', 'error');
+        }
+    })
+    .catch(error => {
+        showNotification('Error completing sale', 'error');
+        console.error(error);
+    });
+}
+
+// Save draft
+document.getElementById('saveDraftBtn').addEventListener('click', function() {
+    const modal = new bootstrap.Modal(document.getElementById('saveDraftModal'));
+    modal.show();
+});
+
+document.getElementById('saveDraftForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const formData = new FormData(this);
+    const payload = {
+        customer: formData.get('customer') || '',
+        customer_name: formData.get('customer_name') || '',
+        notes: formData.get('notes') || ''
+    };
+
+    const modalInstance = bootstrap.Modal.getInstance(document.getElementById('saveDraftModal'));
+    const closeModal = () => { if (modalInstance) modalInstance.hide(); };
+
+    if (!navigator.onLine) {
+        enqueueOfflineDraft(payload);
+        showNotification('Offline: draft queued. It will sync automatically.', 'success');
+        closeModal();
+        return;
+    }
+
+    postDraftPayload(payload)
+        .then(() => {
+            showNotification('Draft saved successfully!', 'success');
+            closeModal();
+            flushOfflineDraftQueue();
+        })
+        .catch(error => {
+            enqueueOfflineDraft(payload);
+            showNotification('Network issue: draft queued for auto-sync.', 'success');
+            closeModal();
+            console.error(error);
+        });
+});
+
+// Clear cart
+document.getElementById('clearCartBtn').addEventListener('click', function() {
+    if (confirm('Are you sure you want to clear the cart?')) {
+        fetch(clearCartUrl, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': csrfToken
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showNotification(data.message, 'success');
+                setTimeout(() => location.reload(), 500);
+            } else {
+                showNotification(data.error, 'error');
+            }
+        })
+        .catch(error => {
+            showNotification('Error clearing cart', 'error');
+            console.error(error);
+        });
+    }
+});
+
+// Delete draft
+document.querySelectorAll('.delete-draft-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+        const draftId = this.dataset.draftId;
+        if (confirm(`Are you sure you want to delete draft ${draftId}?`)) {
+            const deleteUrl = "{% url 'delete_draft' 'DRAFT_ID' %}".replace('DRAFT_ID', draftId);
+            fetch(deleteUrl, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': csrfToken
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showNotification(data.message, 'success');
+                    setTimeout(() => location.reload(), 1000);
+                } else {
+                    showNotification(data.error, 'error');
+                }
+            })
+            .catch(error => {
+                showNotification('Error deleting draft', 'error');
+                console.error(error);
+            });
+        }
+    });
+});
+
+// Notification function
+function showNotification(message, type) {
+    const alertClass = type === 'success' ? 'alert-success' : 'alert-danger';
+    const alert = document.createElement('div');
+    alert.className = `alert ${alertClass} alert-dismissible fade show position-fixed top-0 end-0 m-3`;
+    alert.style.zIndex = '9999';
+    alert.innerHTML = `
+        ${message}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    `;
+    document.body.appendChild(alert);
+    setTimeout(() => {
+        alert.remove();
+    }, 3000);
+}
+
+window.addEventListener('online', flushOfflineDraftQueue);
+window.addEventListener('load', function() {
+    updateOfflineDraftStatus();
+    flushOfflineDraftQueue();
+});
+</script>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block title %}Stock take{% endblock %}
+{% block role_name %}{% if request.user.userprofile.is_manager %}manager{% else %}stock{% endif %}{% endblock %}
+{% block sidebar_menu %}{% include 'core/includes/sidebar_manager_or_stock.html' %}{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+        <div>
+            <h2 class="mb-1">Stock take</h2>
+            <p class="text-muted mb-0 small">Physical inventory counts. Open a draft to enter counts, or start a new one.</p>
+        </div>
+        <a href="{% if request.user.userprofile.is_manager %}{% url 'mm_stock_take_create' %}{% else %}{% url 'stock_take_create' %}{% endif %}" class="btn btn-primary">Start new stock take</a>
+    </div>
+    {% if draft_count %}<div class="alert alert-warning py-2">You have {{ draft_count }} open stock take(s). Complete or cancel before starting another.</div>{% endif %}
+    <div class="card"><div class="table-responsive"><table class="table table-hover mb-0">
+        <thead class="table-light"><tr><th>Reference</th><th>Status</th><th>Products</th><th>By</th><th>Date</th><th></th></tr></thead>
+        <tbody>{% for t in page_obj %}
+        <tr>
+            <td><code>{{ t.reference }}</code></td>
+            <td>{% if t.status == 'draft' %}<span class="badge bg-primary">In progress</span>{% elif t.status == 'completed' %}<span class="badge bg-success">Completed</span>{% else %}<span class="badge bg-secondary">{{ t.get_status_display }}</span>{% endif %}</td>
+            <td>{{ t.lines.count }}</td>
+            <td>{{ t.counted_by.get_full_name|default:t.counted_by.username }}</td>
+            <td>{{ t.created_at|date:"M d, Y H:i" }}</td>
+            <td>{% if t.status == 'draft' %}<a href="{% if request.user.userprofile.is_manager %}{% url 'mm_stock_take_detail' t.id %}{% else %}{% url 'stock_take_detail' t.id %}{% endif %}" class="btn btn-sm btn-primary">Continue counting</a>{% else %}<a href="{% if request.user.userprofile.is_manager %}{% url 'mm_stock_take_detail' t.id %}{% else %}{% url 'stock_take_detail' t.id %}{% endif %}">View</a>{% endif %}</td>
+        </tr>{% empty %}<tr><td colspan="6" class="text-center text-muted py-4">No stock takes yet. Click <strong>Start new stock take</strong> above.</td></tr>{% endfor %}</tbody>
+    </table></div></div>
+</div>
+{% endblock %}

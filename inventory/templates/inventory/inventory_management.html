@@ -1,0 +1,147 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Inventory Management - Inventory Management System{% endblock %}
+
+{% block role_name %}stock{% endblock %}
+{% block role_display %}Stock Keeper{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #e65100;
+    --role-accent: #c8e6c9;
+    --role-primary-rgb: 230, 81, 0;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Stock Keeper{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_stock.html' %}
+{% endblock %}
+
+{% block alerts_list %}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-boxes me-2"></i>Inventory Management</h2>
+        <div>
+            <a href="{% url 'product_list' %}" class="btn btn-primary me-2">
+                <i class="fas fa-box me-2"></i>Products
+            </a>
+            <a href="{% url 'stock_tracking' %}" class="btn btn-info me-2">
+                <i class="fas fa-chart-line me-2"></i>Stock Tracking
+            </a>
+            <a href="{% url 'low_stock_management' %}" class="btn btn-warning me-2">
+                <i class="fas fa-exclamation-triangle me-2"></i>Low Stock
+            </a>
+            <a href="{% url 'expiry_management' %}" class="btn btn-danger me-2">
+                <i class="fas fa-calendar-times me-2"></i>Expiry Management
+            </a>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label">Category</label>
+                    <select name="category" class="form-select">
+                        <option value="">All Categories</option>
+                        {% for cat in categories %}
+                        <option value="{{ cat.id }}" {% if selected_category == cat.id|stringformat:"s" %}selected{% endif %}>
+                            {{ cat.name }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Search</label>
+                    <input type="text" name="search" class="form-control" placeholder="Product name or barcode" value="{{ search }}">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">&nbsp;</label>
+                    <div class="form-check mt-2">
+                        <input type="checkbox" name="low_stock" value="1" class="form-check-input" {% if low_stock_only %}checked{% endif %}>
+                        <label class="form-check-label">Low Stock Only</label>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">&nbsp;</label>
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="fas fa-search me-2"></i>Filter
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Product</th>
+                            <th>Category</th>
+                            <th class="text-end">Base Qty</th>
+                            <th class="text-end">Bulk Qty</th>
+                            <th class="text-end">Cost/Base</th>
+                            <th class="text-end">Cost/Bulk</th>
+                            <th class="text-end">Min Base</th>
+                            <th class="text-end">Min Bulk</th>
+                            <th class="text-end">Inventory Value</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for product in products %}
+                        <tr class="{% if product.is_base_below_min %}table-danger{% elif product.is_bulk_below_min %}table-warning{% endif %}">
+                            <td><strong>{{ product.name }}</strong><br><small class="text-muted">{{ product.barcode|default:"" }}</small></td>
+                            <td>{{ product.category.name }}</td>
+                            <td class="text-end">
+                                <span class="{% if product.is_base_below_min %}fw-bold text-danger{% endif %}">{{ product.retail_stock|floatformat:0 }} {{ product.get_base_unit_display }}</span>
+                            </td>
+                            <td class="text-end">
+                                <span class="{% if product.is_bulk_below_min %}fw-bold text-warning{% endif %}">{{ product.bulk_stock|floatformat:2 }} {{ product.get_bulk_unit_display }}</span>
+                            </td>
+                            <td class="text-end">GH₵ {{ product.cost_per_base_unit|floatformat:2 }}</td>
+                            <td class="text-end">GH₵ {{ product.cost_per_bulk_unit|floatformat:2 }}</td>
+                            <td class="text-end">{{ product.min_shelf_pieces|floatformat:0|default:"—" }}</td>
+                            <td class="text-end">{{ product.min_warehouse_boxes|floatformat:0|default:"—" }}</td>
+                            <td class="text-end"><strong>GH₵ {{ product.get_total_inventory_value|floatformat:2 }}</strong></td>
+                            <td>
+                                {% if product.is_base_below_min %}
+                                    <span class="badge bg-danger">Base low</span>
+                                {% elif product.is_bulk_below_min %}
+                                    <span class="badge bg-warning text-dark">Bulk low</span>
+                                {% elif product.is_low_stock %}
+                                    <span class="badge bg-warning text-dark">Low</span>
+                                {% else %}
+                                    <span class="badge bg-success">OK</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <div class="btn-group btn-group-sm">
+                                    <a href="{% url 'direct_stock_receiving' %}" class="btn btn-outline-success" title="Receive Stock"><i class="fas fa-dolly"></i></a>
+                                    <a href="{% url 'product_stock_details' product.id %}" class="btn btn-outline-primary" title="View details & history"><i class="fas fa-chart-line"></i></a>
+                                    <a href="{% url 'inventory_product_history' product.id %}" class="btn btn-outline-info" title="Transaction history"><i class="fas fa-history"></i></a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="11" class="text-center text-muted">No products found. {% if low_stock_only %}Try clearing "Low Stock Only".{% endif %}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

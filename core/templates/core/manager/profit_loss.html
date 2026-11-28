@@ -1,0 +1,117 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Profit &amp; Loss - Manager - Inventory Management System{% endblock %}
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Manager{% endblock %}
+{% block role_styles %}
+<style>:root { --role-primary: #1b5e20; --role-accent: #4dd0e1; --role-primary-rgb: 27, 94, 32; }</style>
+{% endblock %}
+{% block sidebar_title %}Store Manager{% endblock %}
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 no-print">
+        <h2><i class="fas fa-chart-pie me-2"></i>Profit &amp; Loss</h2>
+        <div class="d-flex gap-2">
+            <a href="?date_from={{ date_from|date:'Y-m-d' }}&date_to={{ date_to|date:'Y-m-d' }}&export=csv" class="btn btn-outline-success"><i class="fas fa-file-csv me-2"></i>Export CSV</a>
+            <button type="button" class="btn btn-outline-secondary" onclick="window.print();"><i class="fas fa-print me-2"></i>Print</button>
+            <a href="{% url 'manager_index' %}" class="btn btn-secondary"><i class="fas fa-arrow-left me-2"></i>Back</a>
+        </div>
+    </div>
+
+    <form method="get" class="row g-3 mb-4 no-print">
+        <div class="col-12">
+            <label class="form-label fw-bold">Date range</label>
+        </div>
+        <div class="col-auto">
+            <label class="form-label small text-muted">From</label>
+            <input type="date" name="date_from" class="form-control" value="{{ date_from|date:'Y-m-d' }}">
+        </div>
+        <div class="col-auto">
+            <label class="form-label small text-muted">To</label>
+            <input type="date" name="date_to" class="form-control" value="{{ date_to|date:'Y-m-d' }}">
+        </div>
+        <div class="col-auto d-flex align-items-end">
+            <button type="submit" class="btn btn-primary">Apply</button>
+        </div>
+    </form>
+
+    <div class="row g-4">
+        <div class="col-6 col-md-3">
+            <div class="card border-primary">
+                <div class="card-body text-center">
+                    <h6 class="text-muted">Total Revenue</h6>
+                    <h3 class="text-primary">GH₵ {{ total_revenue|floatformat:2 }}</h3>
+                    <small class="text-muted">{{ sales_count }} sales · Avg GH₵ {{ avg_sale|floatformat:2 }}</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card border-secondary">
+                <div class="card-body text-center">
+                    <h6 class="text-muted">Cost of Goods Sold</h6>
+                    <h3 class="text-secondary">GH₵ {{ cogs|floatformat:2 }}</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card border-success">
+                <div class="card-body text-center">
+                    <h6 class="text-muted">Gross Profit</h6>
+                    <h3 class="text-success">GH₵ {{ gross_profit|floatformat:2 }}</h3>
+                    <small class="text-muted">{{ margin_pct|floatformat:1 }}% margin</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card border-warning">
+                <div class="card-body text-center">
+                    <h6 class="text-muted">Operating Expenses</h6>
+                    <h3 class="text-warning">GH₵ {{ operating_expenses|floatformat:2 }}</h3>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="row g-4 mt-2">
+        <div class="col-md-4">
+            <div class="card border-info">
+                <div class="card-body text-center">
+                    <h6 class="text-muted">Operating Profit</h6>
+                    <h3 class="text-info">GH₵ {{ operating_profit|floatformat:2 }}</h3>
+                    <small class="text-muted">{{ operating_margin_pct|floatformat:1 }}% of revenue</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-dark">
+                <div class="card-body text-center">
+                    <h6 class="text-muted">Net Profit</h6>
+                    <h3 class="text-dark">GH₵ {{ net_profit|floatformat:2 }}</h3>
+                    <small class="text-muted">{{ net_margin_pct|floatformat:1 }}% net margin</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-body">
+                    <h6 class="text-muted mb-2">Expense breakdown</h6>
+                    {% if expense_breakdown %}
+                    <ul class="list-unstyled mb-0 small">
+                        {% for row in expense_breakdown %}
+                        <li class="d-flex justify-content-between"><span>{{ row.category__name|default:"Other" }}</span><span>GH₵ {{ row.total|floatformat:2 }}</span></li>
+                        {% endfor %}
+                    </ul>
+                    {% else %}
+                    <p class="text-muted mb-0 small">No expenses in period</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    <p class="text-muted small mt-3">Period: {{ date_from|date:"d M Y" }} to {{ date_to|date:"d M Y" }}. Completed sales only.</p>
+</div>
+{% endblock %}

@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Edit VAT return{% endblock %}
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Back Office{% endblock %}
+{% block role_styles %}<style>:root { --role-primary: #4a148c; }</style>{% endblock %}
+{% block sidebar_title %}Store Back Office{% endblock %}
+{% block sidebar_menu %}{% include 'core/manager/includes/manager_sidebar.html' %}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4" style="max-width:720px;">
+    <h2 class="mb-4">Update VAT return</h2>
+    <p class="text-muted small">Period {{ gra.period_start }} – {{ gra.period_end }}. Core VAT figures are fixed from transactions; adjust penalties, prior-period items, or filing status here.</p>
+    <div class="card mb-3">
+        <div class="card-body small">
+            <div class="row">
+                <div class="col-6">Net VAT (output − input)</div><div class="col-6 text-end">GH₵{{ gra.net_vat_payable|floatformat:2 }}</div>
+                <div class="col-6">After adjustments</div><div class="col-6 text-end fw-bold">GH₵{{ gra.final_vat_position|floatformat:2 }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-body">
+            <form method="post">
+                {% csrf_token %}
+                {% for field in form %}
+                <div class="mb-3">
+                    <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                    {% for e in field.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+                </div>
+                {% endfor %}
+                <button type="submit" class="btn btn-primary">Save</button>
+                <button type="submit" name="declare" value="1" class="btn btn-outline-dark">Save & record declaration time</button>
+                <a href="{% url 'view_gra_vat_return' gra.pk %}" class="btn btn-outline-secondary">Cancel</a>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

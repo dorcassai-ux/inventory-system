@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ price_list|yesno:"Edit,Add" }} Price List - Admin{% endblock %}
+{% block role_name %}admin{% endblock %}
+{% block role_display %}Administrator{% endblock %}
+{% block sidebar_title %}System Admin{% endblock %}
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <h2 class="mb-4"><i class="fas fa-tags me-2"></i>{{ price_list|yesno:"Edit,Add" }} Price List</h2>
+    <div class="card">
+        <div class="card-body">
+            <form method="post">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label class="form-label">Name <span class="text-danger">*</span></label>
+                    {% if price_list %}
+                    <input type="text" class="form-control" value="{{ price_list.name }}" readonly disabled>
+                    <input type="hidden" name="name" value="{{ price_list.name }}">
+                    <small class="text-muted">Price list name is not editable.</small>
+                    {% else %}
+                    <input type="text" name="name" class="form-control" value="{{ price_list.name|default:'' }}" required>
+                    {% endif %}
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Minimum quantity</label>
+                    <input type="number" name="min_quantity" class="form-control" min="0" placeholder="e.g. 10"
+                           value="{% if price_list.min_quantity is not None %}{{ price_list.min_quantity }}{% endif %}">
+                    <small class="text-muted">Min quantity (base unit) for this price list at POS; e.g. wholesale tier.</small>
+                </div>
+                <button type="submit" class="btn btn-primary">Save</button>
+                <a href="{% url 'mm_admin_price_list_list' %}" class="btn btn-outline-secondary">Cancel</a>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

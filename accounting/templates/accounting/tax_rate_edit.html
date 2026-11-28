@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Edit Tax Rate - Store Back Office - Inventory Management System{% endblock %}
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Back Office{% endblock %}
+{% block role_styles %}
+<style>:root { --role-primary: #4a148c; --role-accent: #a5f3fc; }</style>
+{% endblock %}
+{% block sidebar_title %}Store Back Office{% endblock %}
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-percent me-2"></i>Edit tax rate</h2>
+        <a href="{% url 'tax_on_goods' %}" class="btn btn-outline-secondary">Back to Tax on Goods</a>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            <form method="post">
+                {% csrf_token %}
+                <div class="row g-3">
+                    <div class="col-md-6">{{ form.code.label_tag }}{{ form.code }}{% if form.code.errors %}<div class="text-danger small">{{ form.code.errors }}</div>{% endif %}</div>
+                    <div class="col-md-6">{{ form.name.label_tag }}{{ form.name }}{% if form.name.errors %}<div class="text-danger small">{{ form.name.errors }}</div>{% endif %}</div>
+                    <div class="col-md-6">{{ form.rate_type.label_tag }}{{ form.rate_type }}</div>
+                    <div class="col-md-6" id="wrap_rate_percent">{{ form.rate_percent.label_tag }}{{ form.rate_percent }}{% if form.rate_percent.errors %}<div class="text-danger small">{{ form.rate_percent.errors }}</div>{% endif %}</div>
+                    <div class="col-md-6" id="wrap_fixed_amount" style="display:none;">{{ form.fixed_amount.label_tag }}{{ form.fixed_amount }}{% if form.fixed_amount.errors %}<div class="text-danger small">{{ form.fixed_amount.errors }}</div>{% endif %}</div>
+                    <div class="col-md-6"><div class="form-check">{{ form.is_vat }} {{ form.is_vat.label }} (for Input/Output VAT)</div></div>
+                    <div class="col-md-6">{{ form.effective_from.label_tag }}{{ form.effective_from }}</div>
+                    <div class="col-md-6">{{ form.valid_to.label_tag }}{{ form.valid_to }}</div>
+                    <div class="col-12"><div class="form-check">{{ form.is_active }} {{ form.is_active.label }}</div></div>
+                    <div class="col-12">{{ form.notes.label_tag }}{{ form.notes }}</div>
+                </div>
+                <button type="submit" class="btn btn-primary mt-3">Update tax rate</button>
+                <a href="{% url 'tax_on_goods' %}" class="btn btn-outline-secondary mt-3">Cancel</a>
+            </form>
+        </div>
+    </div>
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        var rateType = document.querySelector('select[name="rate_type"]');
+        var wrapPercent = document.getElementById('wrap_rate_percent');
+        var wrapFixed = document.getElementById('wrap_fixed_amount');
+        function toggle() {
+            var v = rateType ? rateType.value : 'percentage';
+            if (wrapPercent) wrapPercent.style.display = (v === 'percentage') ? 'block' : 'none';
+            if (wrapFixed) wrapFixed.style.display = (v === 'fixed') ? 'block' : 'none';
+        }
+        if (rateType) { rateType.addEventListener('change', toggle); toggle(); }
+    });
+    </script>
+</div>
+{% endblock %}

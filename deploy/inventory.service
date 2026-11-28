@@ -1,0 +1,13 @@
+[Unit]
+Description=Inventory System (gunicorn)
+After=network.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/inventory-system
+EnvironmentFile=/home/ubuntu/inventory-system/ec2.env
+ExecStart=/home/ubuntu/inventory-system/venv/bin/gunicorn --workers 3 --bind 127.0.0.1:8000 inventory_management.wsgi:application
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

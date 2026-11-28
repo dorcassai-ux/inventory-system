@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% block title %}Stock take {{ stock_take.reference }}{% endblock %}
+{% block role_name %}{% if request.user.userprofile.is_manager %}manager{% else %}stock{% endif %}{% endblock %}
+{% block sidebar_menu %}{% include 'core/includes/sidebar_manager_or_stock.html' %}{% endblock %}
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+        <div>
+            <h2 class="mb-1">{{ stock_take.reference }}
+                {% if stock_take.status == 'draft' %}<span class="badge bg-primary">In progress</span>{% else %}<span class="badge bg-secondary">{{ stock_take.get_status_display }}</span>{% endif %}
+            </h2>
+            {% if stock_take.status == 'draft' %}
+            <p class="text-muted mb-0 small">Enter what you <strong>actually counted</strong> (in pieces). Variance = counted − system. Complete to post adjustments.</p>
+            {% else %}
+            <p class="text-muted mb-0">Completed {{ stock_take.completed_at|date:"M d, Y H:i" }}</p>
+            {% endif %}
+        </div>
+        <a href="{% if request.user.userprofile.is_manager %}{% url 'mm_stock_take_list' %}{% else %}{% url 'stock_take_list' %}{% endif %}" class="btn btn-outline-secondary btn-sm">Back to list</a>
+    </div>
+
+    {% if stock_take.status == 'draft' %}
+    <div class="row g-3 mb-3">
+        <div class="col-md-4"><div class="card"><div class="card-body py-2"><small class="text-muted">Lines with variance</small><div class="h5 mb-0">{{ variance_count }}</div></div></div></div>
+        <div class="col-md-4"><div class="card"><div class="card-body py-2"><small class="text-muted">Total variance (pieces)</small><div class="h5 mb-0">{{ total_variance|floatformat:2 }}</div></div></div></div>
+    </div>
+    <form method="get" class="mb-3 row g-2">
+        <div class="col-md-6"><input type="text" name="search" class="form-control" placeholder="Filter products…" value="{{ search }}"></div>
+        <div class="col-auto"><button class="btn btn-outline-primary">Filter</button></div>
+    </form>
+    <form method="post">{% csrf_token %}<input type="hidden" name="search" value="{{ search }}">
+        <div class="card mb-3"><div class="table-responsive"><table class="table table-sm mb-0">
+            <thead class="table-light"><tr><th>Product</th><th>System (pieces)</th><th>Counted (pieces)</th><th>Variance</th></tr></thead>
+            <tbody>{% for line in lines %}
+            <tr class="{% if line.variance > 0 %}table-success{% elif line.variance < 0 %}table-danger{% endif %}">
+                <td>{{ line.product.name }}</td>
+                <td>{{ line.system_qty|floatformat:2 }}</td>
+                <td><input type="number" step="0.001" name="counted_{{ line.id }}" value="{{ line.counted_qty }}" class="form-control form-control-sm" style="max-width:120px"></td>
+                <td>{% if line.variance > 0 %}+{% endif %}{{ line.variance|floatformat:2 }}</td>
+            </tr>{% empty %}<tr><td colspan="4" class="text-muted text-center py-3">No products match filter.</td></tr>{% endfor %}</tbody>
+        </table></div></div>
+        <button type="submit" name="action" value="save" class="btn btn-outline-primary">Save counts</button>
+        <button type="submit" name="action" value="complete" class="btn btn-success" onclick="return confirm('Post {{ variance_count }} variance(s) to stock? This cannot be undone.');">Complete stock take</button>
+        <a href="{% if request.user.userprofile.is_manager %}{% url 'mm_stock_take_cancel' stock_take.id %}{% else %}{% url 'stock_take_cancel' stock_take.id %}{% endif %}" class="btn btn-outline-danger ms-2" onclick="return confirm('Cancel this stock take? No stock changes will be made.');">Cancel</a>
+    </form>
+    {% else %}
+    <div class="card"><div class="table-responsive"><table class="table mb-0">
+        <thead><tr><th>Product</th><th>System</th><th>Counted</th><th>Variance</th><th>Applied</th></tr></thead>
+        <tbody>{% for line in stock_take.lines.all %}<tr>
+            <td>{{ line.product.name }}</td><td>{{ line.system_qty|floatformat:2 }}</td><td>{{ line.counted_qty|floatformat:2 }}</td>
+            <td>{{ line.variance|floatformat:2 }}</td><td>{% if line.applied %}Yes{% else %}—{% endif %}</td>
+        </tr>{% endfor %}</tbody>
+    </table></div></div>
+    {% endif %}
+</div>
+{% endblock %}

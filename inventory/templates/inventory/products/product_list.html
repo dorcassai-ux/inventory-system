@@ -1,0 +1,401 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load mathfilters %}
+
+{% block title %}Product Management - Inventory Management System{% endblock %}
+
+{% block role_name %}stock{% endblock %}
+{% block role_display %}Stock Keeper{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #e65100;
+    --role-accent: #c8e6c9;
+    --role-primary-rgb: 230, 81, 0;
+}
+
+@media (max-width: 768px) {
+    .product-page-header {
+        gap: 0.75rem;
+    }
+    .product-page-actions {
+        width: 100%;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+    .product-page-actions .btn {
+        flex: 1 1 auto;
+        min-width: 140px;
+    }
+    .product-table-actions {
+        display: flex;
+        gap: 0.25rem;
+        flex-wrap: wrap;
+    }
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Stock Keeper{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_stock.html' %}
+{% endblock %}
+
+{% block alerts_list %}
+<div class="alert-item alert-urgent">
+    <div class="d-flex justify-content-between align-items-start">
+        <div>
+            <strong>Critical Low Stock</strong>
+            <p class="mb-0 text-muted small">5 items below critical threshold</p>
+        </div>
+        <small class="text-muted">5 min ago</small>
+    </div>
+</div>
+<div class="alert-item alert-warning">
+    <div class="d-flex justify-content-between align-items-start">
+        <div>
+            <strong>Expiring Products</strong>
+            <p class="mb-0 text-muted small">8 products expiring in 7 days</p>
+        </div>
+        <small class="text-muted">1 hour ago</small>
+    </div>
+</div>
+<div class="alert-item alert-info">
+    <div class="d-flex justify-content-between align-items-start">
+        <div>
+            <strong>Pending Delivery</strong>
+            <p class="mb-0 text-muted small">4 deliveries scheduled today</p>
+        </div>
+        <small class="text-muted">2 hours ago</small>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center flex-wrap product-page-header mb-4">
+        <h2><i class="fas fa-box me-2"></i>{% if is_view_only %}View Products{% else %}Product Management{% endif %}{% if show_archived %} <span class="badge bg-secondary">Archived</span>{% endif %}</h2>
+        <div class="product-page-actions">
+            {% if show_archived %}
+            <a href="{% url 'product_list' %}" class="btn btn-outline-secondary me-2"><i class="fas fa-box me-2"></i>Active products</a>
+            {% else %}
+            <a href="{% url 'product_list' %}?show_archived=1" class="btn btn-outline-secondary me-2"><i class="fas fa-archive me-2"></i>View archived</a>
+            {% endif %}
+            {% if not is_view_only %}
+            <a href="{% url 'product_create' %}" class="btn btn-primary">
+                <i class="fas fa-plus me-2"></i>Add Product
+            </a>
+            {% endif %}
+        </div>
+    </div>
+    
+    {% if is_view_only %}
+    <div class="alert alert-info">
+        <i class="fas fa-info-circle me-2"></i>
+        <strong>View Only Mode:</strong> You can view product stock levels for reordering purposes. Stock can only be updated through the Receiving workflow.
+    </div>
+    {% endif %}
+
+    <!-- Advanced Filter Form -->
+    <div class="card mb-4">
+        <div class="card-header bg-light">
+            <h5 class="mb-0"><i class="fas fa-filter me-2"></i>Advanced Filters</h5>
+        </div>
+        <div class="card-body">
+            <form method="get">
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <label class="form-label">Search </label>
+                        <input type="text" name="search" class="form-control" placeholder="Name, barcode, SKU, description" value="{{ search }}">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Category</label>
+                        <select name="category" id="filterCategory" class="form-select">
+                            <option value="">All Categories</option>
+                            {% for cat in categories %}
+                            <option value="{{ cat.id }}" {% if selected_category == cat.id|stringformat:"s" %}selected{% endif %}>
+                                {{ cat.name }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2{% if not subcategories %} d-none{% endif %}" id="subcategoryFilterWrap">
+                        <label class="form-label">Subcategory</label>
+                        <select name="subcategory" class="form-select">
+                            <option value="">All</option>
+                            {% for sub in subcategories %}
+                            <option value="{{ sub.id }}" {% if selected_subcategory == sub.id|stringformat:"s" %}selected{% endif %}>{{ sub.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Supplier</label>
+                        <select name="supplier" class="form-select">
+                            <option value="">All Suppliers</option>
+                            {% for sup in suppliers %}
+                            <option value="{{ sup.id }}" {% if selected_supplier == sup.id|stringformat:"s" %}selected{% endif %}>
+                                {{ sup.name }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Stock Range</label>
+                        <select name="stock_range" class="form-select">
+                            <option value="">All</option>
+                            <option value="0" {% if stock_range == '0' %}selected{% endif %}>Out of Stock</option>
+                            <option value="low" {% if stock_range == 'low' %}selected{% endif %}>Low Stock</option>
+                            <option value="1-10" {% if stock_range == '1-10' %}selected{% endif %}>1-10</option>
+                            <option value="11-50" {% if stock_range == '11-50' %}selected{% endif %}>11-50</option>
+                            <option value="51+" {% if stock_range == '51+' %}selected{% endif %}>51+</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Global attribute</label>
+                        <select name="attribute_name" class="form-select" id="filterAttributeName" title="Choose category first; values use the same keys as product forms (e.g. brand_code)">
+                            <option value="">— Select attribute —</option>
+                            {% for attr in filter_attributes %}
+                            <option value="{{ attr.code_key }}" {% if attribute_name == attr.code_key %}selected{% endif %}>{{ attr.name }}</option>
+                            {% endfor %}
+                        </select>
+                        {% if not filter_attributes %}
+                        <small class="text-muted">Select a category to list attributes</small>
+                        {% endif %}
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Attribute value </label>
+                        <input type="text" name="attribute_value" class="form-control" placeholder="Value (partial match)" value="{{ attribute_value }}">
+                    </div>
+                    <div class="col-md-12">
+                        <div class="form-check mb-3">
+                            <input type="checkbox" name="show_inactive" value="1" class="form-check-input" id="show_inactive" {% if show_inactive %}checked{% endif %}>
+                            <label class="form-check-label" for="show_inactive">Show Archived Products</label>
+                        </div>
+                        <button type="submit" class="btn btn-primary me-2">
+                            <i class="fas fa-search me-1"></i>Apply Filters
+                        </button>
+                        <a href="{% url 'product_list' %}" class="btn btn-secondary">
+                            <i class="fas fa-times me-1"></i>Clear Filters
+                        </a>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Products Table -->
+    <div class="card">
+        <div class="card-header bg-light d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">Products ({{ products_count }})</h5>
+            {% if page_obj.paginator.num_pages > 1 %}
+            <span class="text-muted small">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+            {% endif %}
+            <div class="btn-group btn-group-sm">
+                <select name="order_by" class="form-select form-select-sm" id="orderBySelect" style="width: auto;">
+                    <option value="name" {% if order_by == 'name' %}selected{% endif %}>Sort by Name</option>
+                    <option value="category" {% if order_by == 'category' %}selected{% endif %}>Sort by Category</option>
+                    <option value="current_stock" {% if order_by == 'current_stock' %}selected{% endif %}>Sort by Stock</option>
+                    <option value="retail_price" {% if order_by == 'retail_price' %}selected{% endif %}>Sort by Price</option>
+                    <option value="created_at" {% if order_by == 'created_at' %}selected{% endif %}>Sort by Date</option>
+                </select>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Product</th>
+                            <th>Category</th>
+                            <th>Barcode</th>
+                            <th class="text-center">Total Base</th>
+                            <th class="text-center">Total Bulk</th>
+                            <th class="text-end">Cost Price</th>
+                            <th class="text-end">Price list</th>
+                            <th>Status</th>
+                            {% if not is_view_only %}
+                            <th>Actions</th>
+                            {% endif %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in products_with_stock %}
+                        <tr class="{% if not item.product.is_active %}text-muted{% endif %}">
+                            <td>
+                                <strong>{{ item.product.name }}</strong>
+                                {% if not item.product.is_active %}<br><small class="badge bg-secondary">Archived</small>{% endif %}
+                            </td>
+                            <td>{{ item.product.category.name }}</td>
+                            <td><code>{{ item.product.barcode|default:"-" }}</code></td>
+                            <td class="text-center">
+                                <span class="badge bg-{% if item.total_stock_base == 0 %}warning{% elif item.product.min_shelf_pieces and item.total_stock_base < item.product.min_shelf_pieces %}danger{% else %}info{% endif %}">
+                                    {{ item.total_stock_base|floatformat:0 }} {{ item.product.get_base_unit_display|lower }}
+                                </span>
+                            </td>
+                            <td class="text-center">
+                                <span class="badge bg-{% if item.total_stock_bulk == 0 %}warning{% elif item.product.min_warehouse_boxes and item.total_stock_bulk < item.product.min_warehouse_boxes %}danger{% else %}success{% endif %}">
+                                    {{ item.total_stock_bulk|floatformat:2 }} {{ item.product.get_bulk_unit_display|lower }}
+                                </span>
+                            </td>
+                            <td class="text-end">GH₵ {{ item.product.cost_price|floatformat:2 }} / {{ item.product.get_bulk_unit_display }}</td>
+                            <td class="text-end">
+                                {% for pl_name, price in item.price_list_prices %}
+                                    {% if price != None %}
+                                    <small>{{ pl_name }}: GH₵ {{ price|floatformat:2 }}</small><br>
+                                    {% endif %}
+                                {% endfor %}
+                                {% if not item.price_list_prices %}<small class="text-muted">—</small>{% endif %}
+                            </td>
+                            <td>
+                                {% if item.product.stock_status == 'out_of_stock' %}
+                                    <span class="badge bg-warning text-dark">Out of Stock</span>
+                                {% elif item.product.stock_status == 'low_stock' %}
+                                    <span class="badge bg-danger">Low Stock</span>
+                                {% else %}
+                                    <span class="badge bg-success">In Stock</span>
+                                {% endif %}
+                            </td>
+                            {% if not is_view_only %}
+                            <td>
+                                <div class="btn-group btn-group-sm product-table-actions">
+                                    <a href="{% url 'product_detail' item.product.id %}" class="btn btn-outline-info" title="View">
+                                        <i class="fas fa-eye"></i>
+                                    </a>
+                                    <a href="{% url 'product_edit' item.product.id %}" class="btn btn-outline-primary" title="Edit">
+                                        <i class="fas fa-edit"></i>
+                                    </a>
+                                    {% if item.product.is_active %}
+                                    <button type="button" class="btn btn-outline-danger js-archive-product" title="Archive" data-product-id="{{ item.product.id }}" data-product-name="{{ item.product.name|escape }}">
+                                        <i class="fas fa-archive"></i>
+                                    </button>
+                                    {% else %}
+                                    <button type="button" class="btn btn-outline-success js-restore-product" title="Restore" data-product-id="{{ item.product.id }}" data-product-name="{{ item.product.name|escape }}">
+                                        <i class="fas fa-undo"></i>
+                                    </button>
+                                    {% endif %}
+                                </div>
+                            </td>
+                            {% else %}
+                            <td>
+                                <a href="{% url 'product_detail' item.product.id %}" class="btn btn-sm btn-outline-info" title="View Details">
+                                    <i class="fas fa-eye"></i> View
+                                </a>
+                            </td>
+                            {% endif %}
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="{% if is_view_only %}8{% else %}9{% endif %}" class="text-center text-muted py-4">
+                                <i class="fas fa-box-open fa-3x mb-3 d-block"></i>
+                                No products found matching your criteria.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if page_obj.paginator.num_pages > 1 %}
+            <nav aria-label="Product list pagination" class="mt-3">
+                <ul class="pagination pagination-sm justify-content-center flex-wrap gap-1">
+                    {% if page_obj.has_previous %}
+                    <li class="page-item"><a class="page-link" href="?page=1{% if search %}&search={{ search|urlencode }}{% endif %}{% if selected_category %}&category={{ selected_category }}{% endif %}{% if selected_subcategory %}&subcategory={{ selected_subcategory }}{% endif %}{% if selected_supplier %}&supplier={{ selected_supplier }}{% endif %}{% if stock_range %}&stock_range={{ stock_range }}{% endif %}{% if attribute_name %}&attribute_name={{ attribute_name|urlencode }}{% endif %}{% if attribute_value %}&attribute_value={{ attribute_value|urlencode }}{% endif %}{% if order_by %}&order_by={{ order_by }}{% endif %}">First</a></li>
+                    <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if search %}&search={{ search|urlencode }}{% endif %}{% if selected_category %}&category={{ selected_category }}{% endif %}{% if selected_subcategory %}&subcategory={{ selected_subcategory }}{% endif %}{% if selected_supplier %}&supplier={{ selected_supplier }}{% endif %}{% if stock_range %}&stock_range={{ stock_range }}{% endif %}{% if attribute_name %}&attribute_name={{ attribute_name|urlencode }}{% endif %}{% if attribute_value %}&attribute_value={{ attribute_value|urlencode }}{% endif %}{% if order_by %}&order_by={{ order_by }}{% endif %}">Prev</a></li>
+                    {% endif %}
+                    <li class="page-item disabled"><span class="page-link">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span></li>
+                    {% if page_obj.has_next %}
+                    <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}{% if search %}&search={{ search|urlencode }}{% endif %}{% if selected_category %}&category={{ selected_category }}{% endif %}{% if selected_subcategory %}&subcategory={{ selected_subcategory }}{% endif %}{% if selected_supplier %}&supplier={{ selected_supplier }}{% endif %}{% if stock_range %}&stock_range={{ stock_range }}{% endif %}{% if attribute_name %}&attribute_name={{ attribute_name|urlencode }}{% endif %}{% if attribute_value %}&attribute_value={{ attribute_value|urlencode }}{% endif %}{% if order_by %}&order_by={{ order_by }}{% endif %}">Next</a></li>
+                    <li class="page-item"><a class="page-link" href="?page={{ page_obj.paginator.num_pages }}{% if search %}&search={{ search|urlencode }}{% endif %}{% if selected_category %}&category={{ selected_category }}{% endif %}{% if selected_subcategory %}&subcategory={{ selected_subcategory }}{% endif %}{% if selected_supplier %}&supplier={{ selected_supplier }}{% endif %}{% if stock_range %}&stock_range={{ stock_range }}{% endif %}{% if attribute_name %}&attribute_name={{ attribute_name|urlencode }}{% endif %}{% if attribute_value %}&attribute_value={{ attribute_value|urlencode }}{% endif %}{% if order_by %}&order_by={{ order_by }}{% endif %}">Last</a></li>
+                    {% endif %}
+                </ul>
+            </nav>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Archive/Restore Confirmation Modal -->
+<div class="modal fade" id="archiveModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Archive Product</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to archive <strong id="archiveProductName"></strong>?</p>
+                <p class="text-muted small">Archived products will not appear in regular listings but can be restored later.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <form method="post" action="" id="archiveForm" style="display: inline;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger">Archive</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="restoreModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Restore Product</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to restore <strong id="restoreProductName"></strong>?</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <form method="post" action="" id="restoreForm" style="display: inline;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-success">Restore</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('click', function (e) {
+        const archiveBtn = e.target.closest('.js-archive-product');
+        if (archiveBtn) {
+            archiveProduct(archiveBtn.dataset.productId, archiveBtn.dataset.productName);
+            return;
+        }
+        const restoreBtn = e.target.closest('.js-restore-product');
+        if (restoreBtn) {
+            restoreProduct(restoreBtn.dataset.productId, restoreBtn.dataset.productName);
+        }
+    });
+
+    // Auto-submit form when order_by changes
+    document.getElementById('orderBySelect')?.addEventListener('change', function() {
+        const form = this.closest('form');
+        const orderBy = this.value;
+        const url = new URL(window.location.href);
+        url.searchParams.set('order_by', orderBy);
+        window.location.href = url.toString();
+    });
+
+    // Archive product
+    function archiveProduct(productId, productName) {
+        document.getElementById('archiveProductName').textContent = productName;
+        document.getElementById('archiveForm').action = `/inventory/products/${productId}/delete/`;
+        new bootstrap.Modal(document.getElementById('archiveModal')).show();
+    }
+
+    // Restore product
+    function restoreProduct(productId, productName) {
+        document.getElementById('restoreProductName').textContent = productName;
+        document.getElementById('restoreForm').action = `/inventory/products/${productId}/restore/`;
+        new bootstrap.Modal(document.getElementById('restoreModal')).show();
+    }
+</script>
+{% endblock %}

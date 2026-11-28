@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block title %}New stock adjustment{% endblock %}
+{% block role_name %}{% if request.user.userprofile.is_manager %}manager{% else %}stock{% endif %}{% endblock %}
+{% block sidebar_menu %}{% include 'core/includes/sidebar_manager_or_stock.html' %}{% endblock %}
+{% block content %}
+<div class="container-fluid py-4 col-lg-8">
+    <h2 class="mb-3">New stock adjustment</h2>
+    <form method="post" class="card card-body">{% csrf_token %}
+        <div class="mb-3"><label class="form-label">Product</label>
+            <select name="product_id" class="form-select" required>{% for p in products %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select>
+        </div>
+        <div class="mb-3"><label class="form-label">Type</label>
+            <select name="adjustment_type" class="form-select">{% for val, label in adjustment_types %}<option value="{{ val }}">{{ label }}</option>{% endfor %}</select>
+        </div>
+        <div class="mb-3"><label class="form-label">Quantity</label><input type="number" step="0.001" name="quantity" class="form-control" required></div>
+        <div class="mb-3"><label class="form-label">Reason</label><textarea name="reason" class="form-control" rows="2" required></textarea></div>
+        <button type="submit" class="btn btn-primary">Post adjustment</button>
+    </form>
+</div>
+{% endblock %}

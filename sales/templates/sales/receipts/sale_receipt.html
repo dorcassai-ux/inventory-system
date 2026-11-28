@@ -1,0 +1,234 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Receipt {{ receipt.receipt_number }}</title>
+    <style>
+        @media print {
+            body { margin: 0; }
+            .no-print { display: none; }
+            @page { margin: 10mm; size: 80mm auto; }
+        }
+        body {
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            max-width: 80mm;
+            margin: 0 auto;
+            padding: 10px;
+            line-height: 1.4;
+        }
+        .header {
+            text-align: center;
+            border-bottom: 2px dashed #000;
+            padding-bottom: 10px;
+            margin-bottom: 10px;
+        }
+        .header h1 {
+            font-size: 18px;
+            margin: 5px 0;
+            font-weight: bold;
+        }
+        .header p {
+            margin: 2px 0;
+            font-size: 10px;
+        }
+        .receipt-info {
+            margin: 10px 0;
+        }
+        .receipt-info p {
+            margin: 3px 0;
+        }
+        .items-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 10px 0;
+        }
+        .items-table th {
+            text-align: left;
+            border-bottom: 1px dashed #000;
+            padding: 5px 0;
+            font-size: 10px;
+        }
+        .items-table td {
+            padding: 3px 0;
+            font-size: 11px;
+        }
+        .items-table .text-right {
+            text-align: right;
+        }
+        .totals {
+            border-top: 1px dashed #000;
+            border-bottom: 1px dashed #000;
+            padding: 10px 0;
+            margin: 10px 0;
+        }
+        .totals .row {
+            display: flex;
+            justify-content: space-between;
+            margin: 3px 0;
+        }
+        .total-row {
+            font-weight: bold;
+            font-size: 14px;
+        }
+        .footer {
+            text-align: center;
+            margin-top: 15px;
+            padding-top: 10px;
+            border-top: 1px dashed #000;
+            font-size: 10px;
+        }
+        .tax-breakdown {
+            font-size: 9px;
+            color: #666;
+        }
+        .gra-info {
+            font-size: 9px;
+            margin-top: 5px;
+        }
+        .no-print {
+            text-align: center;
+            margin: 20px 0;
+        }
+        .no-print button {
+            padding: 10px 20px;
+            margin: 5px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+    </style>
+    <script>
+        window.onload = function() {
+            setTimeout(function() { window.print(); }, 300);
+        };
+    </script>
+</head>
+<body>
+    <div class="no-print">
+        <button onclick="window.print()">Print Receipt (Thermal)</button>
+        <a href="{% url 'dashboard' %}"><button>← Back to Dashboard</button></a>
+    </div>
+
+    <div class="header">
+        {% if receipt.store_name and receipt.store_name != 'Grocery Store' %}
+        <h1>{{ receipt.store_name }}</h1>
+        {% endif %}
+        {% if receipt.store_address %}
+        <p>{{ receipt.store_address }}</p>
+        {% endif %}
+        {% if receipt.store_phone %}
+        <p>Tel: {{ receipt.store_phone }}</p>
+        {% endif %}
+        {% if receipt.store_email %}
+        <p>Email: {{ receipt.store_email }}</p>
+        {% endif %}
+        {% if receipt.store_tin %}
+        <p class="gra-info">TIN: {{ receipt.store_tin }}</p>
+        {% endif %}
+    </div>
+
+    <div class="receipt-info">
+        <p><strong>Receipt #:</strong> {{ receipt.receipt_number }}</p>
+        <p><strong>Date:</strong> {{ receipt.issued_at|date:"d/m/Y H:i" }}</p>
+        {% if receipt.sale %}
+        <p><strong>Invoice #:</strong> {{ receipt.sale.invoice_number }}</p>
+        {% endif %}
+        {% if receipt.customer %}
+        <p><strong>Customer:</strong> {{ receipt.customer.name }}</p>
+        {% elif receipt.customer_name %}
+        <p><strong>Customer:</strong> {{ receipt.customer_name }}</p>
+        {% else %}
+        <p><strong>Customer:</strong> Walk-in</p>
+        {% endif %}
+        <p><strong>Payment:</strong> {{ receipt.get_payment_method_display }}</p>
+        {% if receipt.gra_reference %}
+        <p class="gra-info"><strong>GRA Ref:</strong> {{ receipt.gra_reference }}</p>
+        {% endif %}
+    </div>
+
+    <table class="items-table">
+        <thead>
+            <tr>
+                <th>Item</th>
+                <th class="text-right">Qty</th>
+                <th class="text-right">Price</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in sale_items %}
+            <tr>
+                <td>{{ item.product.name|truncatewords:3 }}</td>
+                <td class="text-right">{{ item.quantity }} {{ item.product.unit }}</td>
+                <td class="text-right">GH₵ {{ item.line_total|floatformat:2 }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <div class="totals">
+        <div class="row">
+            <span>Subtotal:</span>
+            <span>GH₵ {{ receipt.subtotal|floatformat:2 }}</span>
+        </div>
+        {% if receipt.discount_amount > 0 %}
+        <div class="row">
+            <span>Discount:</span>
+            <span>-GH₵ {{ receipt.discount_amount|floatformat:2 }}</span>
+        </div>
+        {% endif %}
+        <div class="tax-breakdown">
+            {% if sale_taxes %}
+                {% for t in sale_taxes %}
+                <div class="row">
+                    <span>{{ t.tax_name }} ({{ t.rate_percent|floatformat:2 }}%):</span>
+                    <span>GH₵ {{ t.tax_amount|floatformat:2 }}</span>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="row">
+                    <span>Tax:</span>
+                    <span>GH₵ {{ receipt.total_tax|floatformat:2 }}</span>
+                </div>
+            {% endif %}
+        </div>
+        <div class="row total-row">
+            <span><strong>TOTAL:</strong></span>
+            <span><strong>GH₵ {{ receipt.total_amount|floatformat:2 }}</strong></span>
+        </div>
+        <div class="row">
+            <span>Amount Paid:</span>
+            <span>GH₵ {{ receipt.amount_paid|default:receipt.total_amount|floatformat:2 }}</span>
+        </div>
+        {% if receipt.change_amount and receipt.change_amount > 0 %}
+        <div class="row" style="color: #ff9800; font-weight: bold;">
+            <span>Change Due:</span>
+            <span>GH₵ {{ receipt.change_amount|floatformat:2 }}</span>
+        </div>
+        {% elif receipt.payment_method == 'credit' and balance_due > 0 %}
+        <div class="row" style="color: #f44336; font-weight: bold; border-top: 1px dashed #000; padding-top: 5px; margin-top: 5px;">
+            <span><strong>PARTIAL PAYMENT - CREDIT SALE</strong></span>
+        </div>
+        <div class="row" style="color: #f44336; font-weight: bold;">
+            <span>Balance Due:</span>
+            <span>GH₵ {{ balance_due|floatformat:2 }}</span>
+        </div>
+        {% else %}
+        <div class="row" style="color: #4caf50; font-weight: bold;">
+            <span>Balance:</span>
+            <span>GH₵ 0.00</span>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="footer">
+        <p><strong>Thank you for your business!</strong></p>
+        <p>This is a computer-generated receipt</p>
+        {% if receipt.is_fiscal %}
+        <p class="gra-info">Fiscal Receipt - GRA Compliant</p>
+        {% endif %}
+        <p>Issued by: {{ receipt.issued_by.get_full_name|default:receipt.issued_by.username }}</p>
+    </div>
+</body>
+</html>

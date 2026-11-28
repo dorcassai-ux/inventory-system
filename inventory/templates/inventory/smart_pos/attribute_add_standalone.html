@@ -1,0 +1,127 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Add Attribute - Admin - Inventory{% endblock %}
+{% block role_name %}admin{% endblock %}
+{% block role_display %}Administrator{% endblock %}
+{% block sidebar_title %}System Admin{% endblock %}
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'mm_admin_attributes_list' %}">Attributes</a></li>
+            <li class="breadcrumb-item active">Add Attribute</li>
+        </ol>
+    </nav>
+    <h2 class="mb-4">Add Attribute</h2>
+    <div class="card">
+        <div class="card-body">
+            <form method="post">
+                {% csrf_token %}
+                {% if lock_category %}
+                <input type="hidden" name="category" value="{{ selected_category_id }}">
+                <input type="hidden" name="subcategory" value="{{ selected_subcategory_id|default:'' }}">
+                <div class="mb-3">
+                    <label class="form-label">Category</label>
+                    <input type="text" class="form-control bg-light" value="{{ locked_category_name|default:'' }}" readonly disabled>
+                </div>
+                {% if selected_subcategory_id and locked_subcategory_name %}
+                <div class="mb-3">
+                    <label class="form-label">Subcategory</label>
+                    <input type="text" class="form-control bg-light" value="{{ locked_subcategory_name }}" readonly disabled>
+                </div>
+                {% endif %}
+                {% else %}
+                <div class="mb-3">
+                    <label class="form-label">Category <span class="text-danger">*</span></label>
+                    <select name="category" id="categorySelect" class="form-select" required>
+                        <option value="">— Select category —</option>
+                        {% for c in root_categories %}
+                        <option value="{{ c.pk }}" {% if selected_category_id == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="mb-3" id="subcategoryWrap" style="display: none;">
+                    <label class="form-label">Subcategory</label>
+                    <select name="subcategory" id="subcategorySelect" class="form-select">
+                        <option value="">— None (use category above) —</option>
+                    </select>
+                    <small class="text-muted">If the category has subcategories, select one to assign this attribute to the subcategory.</small>
+                </div>
+                {% endif %}
+                <div class="mb-3">
+                    <label class="form-label">Attribute name <span class="text-danger">*</span></label>
+                    <input type="text" name="name" class="form-control" required placeholder="e.g. Cut Type, Brand, Batch Number">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Control type</label>
+                    <select name="type" class="form-select">
+                        {% for value, label in attribute_types %}
+                        <option value="{{ value }}">{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                    <small class="text-muted">Textbox, Dropdown, Radio, Date, Year, Checkbox, Yes/No</small>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Values accepted</label>
+                    <select name="value_type" class="form-select">
+                        {% for value, label in value_types %}
+                        <option value="{{ value }}">{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                    <small class="text-muted">Numbers only, digits only, mixed, etc.</small>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Display order</label>
+                    <input type="number" name="display_order" class="form-control" value="0" min="0">
+                </div>
+                <div class="mb-3">
+                    <div class="form-check">
+                        <input type="checkbox" name="is_required" class="form-check-input" id="req">
+                        <label class="form-check-label" for="req">Required</label>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary">Save</button>
+                <a href="{% url 'mm_admin_attributes_list' %}" class="btn btn-outline-secondary">Cancel</a>
+            </form>
+        </div>
+    </div>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var categorySelect = document.getElementById('categorySelect');
+    if (!categorySelect) return;
+    var subcategoryWrap = document.getElementById('subcategoryWrap');
+    var subcategorySelect = document.getElementById('subcategorySelect');
+    var selectedSubcategoryId = '{{ selected_subcategory_id|default:"" }}';
+
+    function loadSubcategories(parentId) {
+        if (!parentId) {
+            if (subcategoryWrap) subcategoryWrap.style.display = 'none';
+            if (subcategorySelect) subcategorySelect.innerHTML = '<option value="">— None (use category above) —</option>';
+            return;
+        }
+        fetch('/inventory/api/subcategories-by-parent/' + parentId + '/')
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (subcategorySelect) subcategorySelect.innerHTML = '<option value="">— None (use category above) —</option>';
+                (data.subcategories || []).forEach(function(s) {
+                    var opt = document.createElement('option');
+                    opt.value = s.id;
+                    opt.textContent = s.name;
+                    if (String(s.id) === selectedSubcategoryId) opt.selected = true;
+                    if (subcategorySelect) subcategorySelect.appendChild(opt);
+                });
+                if (subcategoryWrap) subcategoryWrap.style.display = data.subcategories && data.subcategories.length ? 'block' : 'none';
+            })
+            .catch(function() { if (subcategoryWrap) subcategoryWrap.style.display = 'none'; });
+    }
+    categorySelect.addEventListener('change', function() { loadSubcategories(this.value); });
+    if (categorySelect.value) loadSubcategories(categorySelect.value);
+});
+</script>
+{% endblock %}

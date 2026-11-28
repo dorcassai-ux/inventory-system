@@ -1,0 +1,5 @@
+{% if request.user.is_authenticated and request.user.userprofile.is_manager %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% else %}
+{% include 'sales/includes/sales_sidebar_menu.html' %}
+{% endif %}

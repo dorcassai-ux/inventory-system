@@ -1,0 +1,499 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Stock Keeper Dashboard - Inventory Management System{% endblock %}
+
+{% block role_name %}stock{% endblock %}
+{% block role_display %}Stock Keeper{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #e65100;
+    --role-accent: #c8e6c9;
+    --role-primary-rgb: 230, 81, 0;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Stock Keeper{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'inventory/includes/stock_sidebar_menu.html' %}
+{% endblock %}
+
+{% block alerts_list %}
+{% include 'inventory/includes/stock_alerts.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Welcome Card -->
+    <div class="dashboard-card mb-4" style="background: linear-gradient(135deg, #e65100 0%, #ff6f00 100%); color: white;">
+        <h2 class="text-white mb-2">Welcome, {{ user.get_full_name|default:user.username }}!</h2>
+        <p class="text-white-50 mb-0">Stock Keeper Dashboard</p>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <div class="dashboard-card">
+                <div class="dashboard-card-header">
+                    <h5 class="dashboard-card-title mb-0">Quick Actions</h5>
+                </div>
+                <div class="row g-3">
+                    <div class="col-md-3 col-sm-6">
+                        <a href="{% url 'inventory_management' %}" class="btn btn-warning w-100 py-3">
+                            <i class="fas fa-edit me-2"></i>Update Stock
+                        </a>
+                    </div>
+                    <div class="col-md-3 col-sm-6">
+                        <a href="{% url 'expiry_management' %}" class="btn btn-danger w-100 py-3">
+                            <i class="fas fa-calendar-times me-2"></i>Check Expiry
+                        </a>
+                    </div>
+                    <div class="col-md-3 col-sm-6">
+                        <a href="{% url 'receiving_management' %}" class="btn btn-success w-100 py-3">
+                            <i class="fas fa-clipboard-check me-2"></i>Receive Stock
+                        </a>
+                    </div>
+                    <div class="col-md-3 col-sm-6">
+                        <a href="{% url 'daily_stock_report' %}" class="btn btn-info w-100 py-3">
+                            <i class="fas fa-file-alt me-2"></i>Daily Report
+                        </a>
+                    </div>
+                    <div class="col-md-3 col-sm-6">
+                        <a href="{% url 'sales_analysis_report' %}" class="btn btn-secondary w-100 py-3">
+                            <i class="fas fa-chart-bar me-2"></i>Sales Analysis
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stock Stats -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="stat-card" style="--role-primary: #e65100;">
+                <div class="stat-card-icon" style="background: rgba(230, 81, 0, 0.1); color: #e65100;">
+                    <i class="fas fa-exclamation-triangle"></i>
+                </div>
+                <div class="stat-card-value">{{ low_stock_items|default:0 }}</div>
+                <div class="stat-card-label">Low Stock Items</div>
+                <small class="text-muted">Warehouse: {{ low_warehouse_count|default:0 }} | Shelf: {{ low_shelf_count|default:0 }}</small>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card" style="--role-primary: #e65100;">
+                <div class="stat-card-icon" style="background: rgba(230, 81, 0, 0.1); color: #e65100;">
+                    <i class="fas fa-warehouse"></i>
+                </div>
+                <div class="stat-card-value">GH₵ {{ warehouse_value|floatformat:2|default:"0.00" }}</div>
+                <div class="stat-card-label">Warehouse Value</div>
+                <small class="text-muted">{{ total_warehouse_boxes|floatformat:0|default:0 }} boxes</small>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card" style="--role-primary: #e65100;">
+                <div class="stat-card-icon" style="background: rgba(230, 81, 0, 0.1); color: #e65100;">
+                    <i class="fas fa-store"></i>
+                </div>
+                <div class="stat-card-value">GH₵ {{ shelf_value|floatformat:2|default:"0.00" }}</div>
+                <div class="stat-card-label">Shelf Value</div>
+                <small class="text-muted">{{ total_shelf_pieces|floatformat:0|default:0 }} pieces</small>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card" style="--role-primary: #e65100;">
+                <div class="stat-card-icon" style="background: rgba(230, 81, 0, 0.1); color: #e65100;">
+                    <i class="fas fa-boxes"></i>
+                </div>
+                <div class="stat-card-value">{{ total_products|default:0 }}</div>
+                <div class="stat-card-label">Total Products</div>
+                <small class="text-muted">Total Value: GH₵ {{ total_inventory_value|floatformat:2|default:"0.00" }}</small>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Additional Stats Row -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="stat-card" style="--role-primary: #e65100;">
+                <div class="stat-card-icon" style="background: rgba(230, 81, 0, 0.1); color: #e65100;">
+                    <i class="fas fa-calendar-times"></i>
+                </div>
+                <div class="stat-card-value">{{ expiring_soon|default:0 }}</div>
+                <div class="stat-card-label">Expiring Soon (30d)</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card" style="--role-primary: #e65100;">
+                <div class="stat-card-icon" style="background: rgba(230, 81, 0, 0.1); color: #e65100;">
+                    <i class="fas fa-truck"></i>
+                </div>
+                <div class="stat-card-value">{{ pending_deliveries|default:0 }}</div>
+                <div class="stat-card-label">Pending Deliveries</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card" style="--role-primary: #e65100;">
+                <div class="stat-card-icon" style="background: rgba(230, 81, 0, 0.1); color: #e65100;">
+                    <i class="fas fa-exchange-alt"></i>
+                </div>
+                <div class="stat-card-value">{{ pending_transfers|default:0 }}</div>
+                <div class="stat-card-label">Pending Break-Bulk</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card" style="--role-primary: #e65100;">
+                <div class="stat-card-icon" style="background: rgba(230, 81, 0, 0.1); color: #e65100;">
+                    <i class="fas fa-chart-line"></i>
+                </div>
+                <div class="stat-card-value">{{ top_products|length|default:0 }}</div>
+                <div class="stat-card-label">Top Products Today</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Low Stock Alerts -->
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <div class="dashboard-card">
+                <div class="dashboard-card-header">
+                    <h5 class="dashboard-card-title mb-0">
+                        <i class="fas fa-warehouse me-2"></i>Low Warehouse Stock
+                    </h5>
+                    <a href="{% url 'low_stock_management' %}" class="btn btn-sm btn-primary">
+                        <i class="fas fa-eye me-1"></i>View All
+                    </a>
+                </div>
+                <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Product</th>
+                                <th>Current (Boxes)</th>
+                                <th>Minimum</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in low_warehouse_stock %}
+                            <tr>
+                                <td>
+                                    <strong>{{ item.product.name }}</strong><br>
+                                    <small class="text-muted">{{ item.product.sku|default:"N/A" }}</small>
+                                </td>
+                                <td>{{ item.current_boxes|floatformat:2 }}</td>
+                                <td>{{ item.min_boxes|floatformat:2 }}</td>
+                                <td>
+                                    <span class="badge bg-danger">Critical</span>
+                                </td>
+                                <td>
+                                    <a href="{% url 'product_detail' item.product.id %}" class="btn btn-sm btn-warning">
+                                        <i class="fas fa-eye"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="5" class="text-center text-muted py-3">
+                                    <i class="fas fa-check-circle fa-2x mb-2"></i>
+                                    <p>All warehouse stock levels are healthy!</p>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="dashboard-card">
+                <div class="dashboard-card-header">
+                    <h5 class="dashboard-card-title mb-0">
+                        <i class="fas fa-store me-2"></i>Low Shelf Stock
+                    </h5>
+                    <a href="{% url 'break_bulk_list' %}" class="btn btn-sm btn-success">
+                        <i class="fas fa-exchange-alt me-1"></i>Break-Bulk
+                    </a>
+                </div>
+                <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Product</th>
+                                <th>Current (Pieces)</th>
+                                <th>Minimum</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in low_shelf_stock %}
+                            <tr>
+                                <td>
+                                    <strong>{{ item.product.name }}</strong><br>
+                                    <small class="text-muted">{{ item.product.sku|default:"N/A" }}</small>
+                                </td>
+                                <td>{{ item.current_pieces|floatformat:0 }}</td>
+                                <td>{{ item.min_pieces|floatformat:0 }}</td>
+                                <td>
+                                    <span class="badge bg-warning">Low</span>
+                                </td>
+                                <td>
+                                    <a href="{% url 'break_bulk_create' %}?product={{ item.product.id }}" class="btn btn-sm btn-success">
+                                        <i class="fas fa-exchange-alt"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="5" class="text-center text-muted py-3">
+                                    <i class="fas fa-check-circle fa-2x mb-2"></i>
+                                    <p>All shelf stock levels are healthy!</p>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="dashboard-card">
+                <div class="dashboard-card-header">
+                    <h5 class="dashboard-card-title mb-0">Expiry Timeline (next 30 days)</h5>
+                    <a href="{% url 'expiry_management' %}" class="btn btn-sm btn-primary">
+                        <i class="fas fa-eye me-1"></i>View All
+                    </a>
+                </div>
+                <div style="height: 400px; overflow-y: auto;">
+                    <div class="list-group list-group-flush">
+                        {% for item in expiring_batches %}
+                        <div class="list-group-item">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <h6 class="mb-1">{{ item.product_name }}</h6>
+                                    <p class="mb-1 text-muted small">Batch {{ item.batch_number }}</p>
+                                    <small class="text-muted">Expires: {{ item.expiry_date|date:"Y-m-d" }} · Qty: {{ item.quantity }}</small>
+                                </div>
+                                <span class="badge {% if item.days_left <= 7 %}bg-danger{% elif item.days_left <= 14 %}bg-warning{% else %}bg-info{% endif %} rounded-pill">
+                                    {{ item.days_left }} day{{ item.days_left|pluralize }}
+                                </span>
+                            </div>
+                        </div>
+                        {% empty %}
+                        <div class="list-group-item text-center text-muted py-4">
+                            <i class="fas fa-check-circle fa-2x mb-2"></i>
+                            <p class="mb-0">No batches expiring in the next 30 days</p>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Top Products Today -->
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <div class="dashboard-card">
+                <div class="dashboard-card-header">
+                    <h5 class="dashboard-card-title mb-0">
+                        <i class="fas fa-chart-line me-2"></i>Top Moving Products (Today)
+                    </h5>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Product</th>
+                                <th>Retail Sales</th>
+                                <th>Wholesale Sales</th>
+                                <th>Total Sales Value</th>
+                                <th>Current Stock</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in top_products %}
+                            <tr>
+                                <td>
+                                    <strong>{{ item.product.name }}</strong><br>
+                                    <small class="text-muted">{{ item.product.sku|default:"N/A" }}</small>
+                                </td>
+                                <td>
+                                    <span class="badge bg-success">{{ item.retail_pieces|floatformat:0 }} pieces</span>
+                                </td>
+                                <td>
+                                    <span class="badge bg-info">{{ item.bulk_boxes|floatformat:2 }} boxes</span>
+                                </td>
+                                <td><strong>GH₵ {{ item.total_value|floatformat:2 }}</strong></td>
+                                <td>
+                                    {% with wh_stock=item.product.get_warehouse_stock sh_stock=item.product.get_shelf_stock %}
+                                    <small>
+                                        Warehouse: {{ wh_stock.boxes|floatformat:2 }} boxes<br>
+                                        Shelf: {{ sh_stock.pieces|floatformat:0 }} pieces
+                                    </small>
+                                    {% endwith %}
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="5" class="text-center text-muted py-3">
+                                    <i class="fas fa-inbox fa-2x mb-2"></i>
+                                    <p>No sales today</p>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Inventory by Category -->
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <div class="dashboard-card">
+                <div class="dashboard-card-header">
+                    <h5 class="dashboard-card-title mb-0">Stock by Category</h5>
+                    <a href="{% url 'inventory_management' %}" class="btn btn-sm btn-primary">
+                        <i class="fas fa-eye me-1"></i>View All
+                    </a>
+                </div>
+                <div class="row g-3">
+                    {% for cat in category_data %}
+                    <div class="col-md-3">
+                        <div class="card text-center">
+                            <div class="card-body">
+                                <i class="fas fa-box fa-3x text-primary mb-3"></i>
+                                <h5>{{ cat.category.name }}</h5>
+                                <p class="text-muted mb-1">{{ cat.product_count }} products</p>
+                                <div class="small text-muted mb-2">
+                                    <div>Warehouse: GH₵ {{ cat.warehouse_value|floatformat:2 }}</div>
+                                    <div>Shelf: GH₵ {{ cat.shelf_value|floatformat:2 }}</div>
+                                </div>
+                                <div class="fw-bold text-primary">GH₵ {{ cat.total_value|floatformat:2 }}</div>
+                            </div>
+                        </div>
+                    </div>
+                    {% empty %}
+                    <div class="col-12 text-center text-muted py-3">
+                        <p>No category data available</p>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pending Deliveries -->
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <div class="dashboard-card">
+                <div class="dashboard-card-header">
+                    <h5 class="dashboard-card-title mb-0">Pending Deliveries</h5>
+                    <a href="{% url 'purchase_order_list' %}" class="btn btn-sm btn-primary">
+                        <i class="fas fa-list me-1"></i>View All Orders
+                    </a>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Order #</th>
+                                <th>Supplier</th>
+                                <th>Items</th>
+                                <th>Order Date</th>
+                                <th>Expected Date</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for po in pending_po_list %}
+                            <tr>
+                                <td>{{ po.order_number }}</td>
+                                <td>{{ po.supplier.name|default:"—" }}</td>
+                                <td>{{ po.items.count }} item{{ po.items.count|pluralize }}</td>
+                                <td>{{ po.order_date|date:"Y-m-d" }}</td>
+                                <td>{{ po.expected_delivery_date|date:"Y-m-d" }}</td>
+                                <td>
+                                    <span class="badge {% if po.status == 'partial' %}bg-info{% else %}bg-warning{% endif %}">{{ po.get_status_display|default:po.status }}</span>
+                                </td>
+                                <td>
+                                    <a href="{% url 'create_grn' po.id %}" class="btn btn-sm btn-success">
+                                        <i class="fas fa-dolly"></i> Receive
+                                    </a>
+                                    <a href="{% url 'view_purchase_order' po.id %}" class="btn btn-sm btn-outline-primary">
+                                        <i class="fas fa-eye"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="7" class="text-center text-muted py-4">
+                                    <i class="fas fa-check-circle fa-2x mb-2"></i>
+                                    <p class="mb-0">No pending deliveries</p>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stock Levels Chart -->
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <div class="dashboard-card">
+                <div class="dashboard-card-header">
+                    <h5 class="dashboard-card-title mb-0">Stock Levels Overview</h5>
+                </div>
+                <div style="height: 300px;">
+                    <canvas id="stockLevelsChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if chart_data %}{{ chart_data|json_script:"chartData" }}{% endif %}
+<script>
+    (function() {
+        var el = document.getElementById('chartData');
+        var chartData = el ? JSON.parse(el.textContent) : { labels: [], values: [] };
+        var labels = Array.isArray(chartData.labels) ? chartData.labels : [];
+        var values = Array.isArray(chartData.values) ? chartData.values : [];
+        var stockLevelsCtx = document.getElementById('stockLevelsChart');
+        if (stockLevelsCtx && typeof Chart !== 'undefined') {
+            var colors = ['#e65100', '#ff6f00', '#ff8f00', '#ffa000', '#ffb300', '#ffc107'];
+            new Chart(stockLevelsCtx, {
+                type: 'bar',
+                data: {
+                    labels: labels.length ? labels : ['No data'],
+                    datasets: [{
+                        label: 'Stock level (relative %)',
+                        data: values.length ? values : [0],
+                        backgroundColor: (labels.length ? labels : ['No data']).map(function(_, i) { return colors[i % colors.length]; })
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { beginAtZero: true, max: 100 } }
+                }
+            });
+        }
+    })();
+</script>
+{% endblock %}

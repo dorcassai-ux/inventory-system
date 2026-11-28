@@ -1,0 +1,159 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Reports Builder - Store Manager - Inventory Management System{% endblock %}
+
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Manager{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #1b5e20;
+    --role-accent: #4dd0e1;
+    --role-primary-rgb: 27, 94, 32;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Store Manager{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 no-print">
+        <h2><i class="fas fa-chart-bar me-2"></i>Reports Builder</h2>
+        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#customReportModal">
+            <i class="fas fa-plus me-2"></i>Create Custom Report
+        </button>
+    </div>
+
+    <div class="row g-4 no-print">
+        {% for template in report_templates %}
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">{{ template.name }}</h5>
+                    <p class="card-text text-muted">{{ template.description }}</p>
+                    <div class="d-flex gap-2 flex-wrap">
+                        <a href="{% url template.url_name %}" class="btn btn-primary">
+                            <i class="fas fa-file-alt me-2"></i>Generate Report
+                        </a>
+                        <a href="{% url template.url_name %}?export=csv" class="btn btn-outline-success" title="Export as CSV">
+                            <i class="fas fa-file-csv me-2"></i>Export
+                        </a>
+                        <a href="{% url template.url_name %}" class="btn btn-outline-secondary" target="_blank" title="Open report and print">
+                            <i class="fas fa-print me-2"></i>Print
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div class="card mt-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">Report Records (with filters, export &amp; print)</h5>
+        </div>
+        <div class="card-body">
+            <form method="get" class="row g-3 mb-3 no-print">
+                <div class="col-md-2">
+                    <label class="form-label">Report</label>
+                    <select name="report_type" class="form-select">
+                        <option value="">-- Select --</option>
+                        <option value="sales" {% if report_type == 'sales' %}selected{% endif %}>Sales</option>
+                        <option value="products" {% if report_type == 'products' %}selected{% endif %}>Products</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">From</label>
+                    <input type="date" name="date_from_r" class="form-control" value="{{ date_from_r }}">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">To</label>
+                    <input type="date" name="date_to_r" class="form-control" value="{{ date_to_r }}">
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary">Apply</button>
+                </div>
+            </form>
+            {% if report_type %}
+            <div class="d-flex gap-2 mb-3 no-print">
+                <a href="?report_type={{ report_type }}&date_from_r={{ date_from_r }}&date_to_r={{ date_to_r }}&export=csv" class="btn btn-success btn-sm"><i class="fas fa-file-csv me-1"></i>Export CSV</a>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="window.print()"><i class="fas fa-print me-1"></i>Print</button>
+            </div>
+            {% if report_type == 'sales' %}
+            <div class="table-responsive">
+                <table class="table table-sm table-hover">
+                    <thead class="table-light"><tr><th>Date</th><th>Invoice</th><th>Customer</th><th class="text-end">Amount</th><th>Payment</th><th>Status</th><th>Cashier</th></tr></thead>
+                    <tbody>
+                        {% for s in report_records %}
+                        <tr>
+                            <td>{{ s.sale_date|date:"Y-m-d H:i" }}</td>
+                            <td><code>{{ s.invoice_number }}</code></td>
+                            <td>{% if s.customer %}{{ s.customer.name }}{% else %}{{ s.customer_name|default:"—" }}{% endif %}</td>
+                            <td class="text-end">GH₵ {{ s.total_amount|floatformat:2 }}</td>
+                            <td>{{ s.get_payment_method_display }}</td>
+                            <td><span class="badge bg-{% if s.status == 'completed' %}success{% else %}secondary{% endif %}">{{ s.get_status_display }}</span></td>
+                            <td>{{ s.created_by.get_full_name|default:s.created_by.username }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="7" class="text-center text-muted">No records.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% elif report_type == 'products' %}
+            <div class="table-responsive">
+                <table class="table table-sm table-hover">
+                    <thead class="table-light"><tr><th>Name</th><th>SKU</th><th>Category</th><th>Supplier</th><th class="text-end">Cost</th><th class="text-end">Retail</th><th class="text-end">Stock</th></tr></thead>
+                    <tbody>
+                        {% for p in report_records %}
+                        <tr>
+                            <td>{{ p.name }}</td>
+                            <td>{{ p.sku|default:"—" }}</td>
+                            <td>{{ p.category.name|default:"—" }}</td>
+                            <td>{{ p.supplier.name|default:"—" }}</td>
+                            <td class="text-end">GH₵ {{ p.cost_price|floatformat:2 }}</td>
+                            <td class="text-end">GH₵ {{ p.retail_price|floatformat:2 }}</td>
+                            <td class="text-end">{{ p.current_stock|floatformat:0 }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="7" class="text-center text-muted">No records.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
+            <p class="small text-muted mb-0">Showing up to 500 records. Use date filters for sales.</p>
+            {% else %}
+            <p class="text-muted mb-0">Select a report type and click Apply to populate records. Then use Export CSV or Print.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Custom Report Modal -->
+<div class="modal fade" id="customReportModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Create Custom Report</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-warning">
+                    <i class="fas fa-exclamation-triangle me-2"></i>Custom report builder is under development. Please use the predefined report templates.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

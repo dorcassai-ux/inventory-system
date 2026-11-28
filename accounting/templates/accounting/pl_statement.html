@@ -1,0 +1,154 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Profit & Loss Statement - Store Back Office - Inventory Management System{% endblock %}
+
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Back Office{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #4a148c;
+    --role-accent: #a5f3fc;
+    --role-primary-rgb: 74, 20, 140;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Store Back Office{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-chart-pie me-2"></i>Profit & Loss Statement</h2>
+        <div class="btn-group">
+            <a href="?period=month&basis={{ basis }}" class="btn btn-outline-primary {% if period == 'month' %}active{% endif %}">Month</a>
+            <a href="?period=quarter&basis={{ basis }}" class="btn btn-outline-primary {% if period == 'quarter' %}active{% endif %}">Quarter</a>
+            <a href="?period=year&basis={{ basis }}" class="btn btn-outline-primary {% if period == 'year' %}active{% endif %}">Year</a>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header">Date filter</div>
+        <div class="card-body">
+            <p class="text-muted small mb-2">Use the buttons above for quick period (Month / Quarter / Year) or set a custom date range below.</p>
+            <form method="get" class="row g-3 align-items-end">
+                <div class="col-md-2">
+                    <label class="form-label">From date</label>
+                    <input type="date" name="date_from" class="form-control" value="{{ date_from|default:'' }}">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">To date</label>
+                    <input type="date" name="date_to" class="form-control" value="{{ date_to|default:'' }}">
+                </div>
+                <div class="col-md-2">
+                    <input type="hidden" name="basis" value="{{ basis }}">
+                    <button type="submit" class="btn btn-outline-primary">Apply date range</button>
+                </div>
+                <div class="col-md-2">
+                    <a href="?period=month&basis={{ basis }}" class="btn btn-link">Clear (use month)</a>
+                </div>
+            </form>
+        </div>
+    </div>
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">Accounting Basis</h5>
+                    <div class="btn-group w-100">
+                        <a href="?period={{ period }}&basis=accrual{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}" class="btn {% if basis == 'accrual' %}btn-primary{% else %}btn-outline-primary{% endif %}">Accrual</a>
+                        <a href="?period={{ period }}&basis=cash{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}" class="btn {% if basis == 'cash' %}btn-primary{% else %}btn-outline-primary{% endif %}">Cash</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">Period</h5>
+                    <p class="mb-0">{{ start_date|date:"M d, Y" }} - {{ end_date|date:"M d, Y" }}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            <table class="table table-bordered">
+                <thead class="table-light">
+                    <tr>
+                        <th>Item</th>
+                        <th class="text-end">Amount</th>
+                        <th class="text-end">% of Revenue</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Revenue</strong></td>
+                        <td class="text-end"><strong>GH₵{{ revenue|floatformat:2 }}</strong></td>
+                        <td class="text-end">100.00%</td>
+                    </tr>
+                    <tr>
+                        <td>Cost of Goods Sold</td>
+                        <td class="text-end">GH₵{{ cogs|floatformat:2 }}</td>
+                        <td class="text-end">{{ cogs|floatformat:2|default:"0.00" }}%</td>
+                    </tr>
+                    <tr class="table-info">
+                        <td><strong>Gross Profit</strong></td>
+                        <td class="text-end"><strong>GH₵{{ gross_profit|floatformat:2 }}</strong></td>
+                        <td class="text-end"><strong>{{ gross_margin|floatformat:2 }}%</strong></td>
+                    </tr>
+                    <tr>
+                        <td>Operating Expenses</td>
+                        <td class="text-end">GH₵{{ operating_expenses|floatformat:2 }}</td>
+                        <td class="text-end">{{ operating_expenses|floatformat:2|default:"0.00" }}%</td>
+                    </tr>
+                    <tr class="table-{% if net_profit >= 0 %}success{% else %}danger{% endif %}">
+                        <td><strong>Net Profit</strong></td>
+                        <td class="text-end"><strong>GH₵{{ net_profit|floatformat:2 }}</strong></td>
+                        <td class="text-end"><strong>{{ net_margin|floatformat:2 }}%</strong></td>
+                    </tr>
+                </tbody>
+            </table>
+            <p class="small text-muted mb-0">
+                COGS source: Snapshot GH₵{{ cogs_snapshot_amount|floatformat:2 }}{% if cogs_legacy_amount %},
+                Legacy fallback GH₵{{ cogs_legacy_amount|floatformat:2 }}{% endif %}.
+            </p>
+        </div>
+    </div>
+
+    <div class="row mt-4">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">Comparison with Previous Period</h5>
+                    <table class="table table-sm">
+                        <tr>
+                            <td>Revenue Change</td>
+                            <td class="text-end">
+                                <span class="{% if revenue_change >= 0 %}text-success{% else %}text-danger{% endif %}">
+                                    {{ revenue_change|floatformat:1 }}%
+                                </span>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Profit Change</td>
+                            <td class="text-end">
+                                <span class="{% if profit_change >= 0 %}text-success{% else %}text-danger{% endif %}">
+                                    {{ profit_change|floatformat:1 }}%
+                                </span>
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,534 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Salesperson Dashboard - Inventory Management System{% endblock %}
+
+{% block role_name %}sales{% endblock %}
+{% block role_display %}Salesperson{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #0277bd;
+    --role-accent: #ff7043;
+    --role-primary-rgb: 2, 119, 189;
+}
+
+@media (max-width: 768px) {
+    .sales-filter-form {
+        flex-wrap: wrap;
+    }
+    .sales-filter-form .form-select,
+    .sales-filter-form .form-control,
+    .sales-filter-form .btn {
+        width: 100% !important;
+    }
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Salesperson{% endblock %}
+
+{% block sidebar_menu %}
+<li>
+    <a href="{% url 'dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
+        <i class="fas fa-home"></i>
+        <span>Dashboard</span>
+    </a>
+</li>
+<li>
+    <a href="{% url 'pos' %}" class="{% if request.resolver_match.url_name == 'pos' %}active{% endif %}">
+        <i class="fas fa-cash-register"></i>
+        <span>POS</span>
+    </a>
+</li>
+<li>
+    <a href="{% url 'customers' %}" class="{% if request.resolver_match.url_name == 'customers' or request.resolver_match.url_name == 'create_customer' or request.resolver_match.url_name == 'process_payment' %}active{% endif %}">
+        <i class="fas fa-users"></i>
+        <span>Customers</span>
+    </a>
+</li>
+<li>
+    <a href="{% url 'invoices' %}" class="{% if request.resolver_match.url_name == 'invoices' or request.resolver_match.url_name == 'view_invoice' %}active{% endif %}">
+        <i class="fas fa-file-invoice"></i>
+        <span>Invoices</span>
+    </a>
+</li>
+<li>
+    <a href="{% url 'returns' %}" class="{% if 'return' in request.resolver_match.url_name %}active{% endif %}">
+        <i class="fas fa-undo"></i>
+        <span>Returns</span>
+    </a>
+</li>
+<li>
+    <a href="{% url 'drawer_status' %}" class="{% if 'drawer' in request.resolver_match.url_name or request.resolver_match.url_name == 'open_drawer' or request.resolver_match.url_name == 'close_drawer' or request.resolver_match.url_name == 'cash_drop' or request.resolver_match.url_name == 'paid_out' %}active{% endif %}">
+        <i class="fas fa-money-bill-alt"></i>
+        <span>Cash Drawer</span>
+    </a>
+</li>
+{% comment %}Temporarily hidden during mini-system simplification; keep route/template for later restore.{% endcomment %}
+{% endblock %}
+
+{% block alerts_list %}
+{% if active_drawer_id and cash_drawer|default:0 < cash_drawer_low_threshold|default:50 %}
+<div class="alert-item alert-warning">
+    <div class="d-flex justify-content-between align-items-start">
+        <div>
+            <strong>Low Cash in Drawer</strong>
+            <p class="mb-0 text-muted small">Current balance GH₵ {{ cash_drawer|floatformat:2 }} (below GH₵ {{ cash_drawer_low_threshold|default:50 }})</p>
+        </div>
+        <a href="{% url 'cash_drawer' %}" class="btn btn-sm btn-outline-dark">View drawer</a>
+    </div>
+</div>
+{% endif %}
+{% if pending_returns|default:0 > 0 %}
+<div class="alert-item alert-info">
+    <div class="d-flex justify-content-between align-items-start">
+        <div>
+            <strong>Pending Returns</strong>
+            <p class="mb-0 text-muted small">{{ pending_returns }} return(s) waiting for processing</p>
+        </div>
+        <a href="{% url 'returns' %}" class="btn btn-sm btn-outline-dark">View returns</a>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Welcome Card -->
+    <div class="dashboard-card mb-4" style="background: linear-gradient(135deg, #0277bd 0%, #0288d1 100%); color: white;">
+        <h2 class="text-white mb-2">Welcome, {{ user.get_full_name|default:user.username }}!</h2>
+        <p class="text-white-50 mb-0">Salesperson Dashboard</p>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <div class="dashboard-card">
+                <div class="dashboard-card-header">
+                    <h5 class="dashboard-card-title mb-0">Quick Actions</h5>
+                </div>
+                <div class="row g-3">
+                    <div class="col-md-3 col-sm-6">
+                        <a href="{% url 'pos' %}" class="btn btn-primary w-100 py-3">
+                            <i class="fas fa-shopping-cart me-2"></i>New Sale
+                        </a>
+                    </div>
+                    <div class="col-md-3 col-sm-6">
+                        <a href="{% url 'returns' %}" class="btn btn-warning w-100 py-3">
+                            <i class="fas fa-undo me-2"></i>Return Item
+                        </a>
+                    </div>
+                    <div class="col-md-3 col-sm-6">
+                        <a href="{% url 'invoices' %}" class="btn btn-info w-100 py-3">
+                            <i class="fas fa-file-invoice me-2"></i>View Invoices
+                        </a>
+                    </div>
+                    <div class="col-md-3 col-sm-6">
+                        <a href="{% url 'cash_drawer' %}" class="btn btn-secondary w-100 py-3">
+                            <i class="fas fa-cash-register me-2"></i>Cash Drawer
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sales Stats -->
+    <div class="row mb-4">
+        <div class="col-6 col-md-3">
+            <div class="stat-card" style="--role-primary: #0277bd;">
+                <div class="stat-card-icon" style="background: rgba(2, 119, 189, 0.1); color: #0277bd;">
+                    <i class="fas fa-dollar-sign"></i>
+                </div>
+                <div class="stat-card-value">GH₵ {{ today_sales|floatformat:2 }}</div>
+                <div class="stat-card-label">Today's Sales</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-card" style="--role-primary: #0277bd;">
+                <div class="stat-card-icon" style="background: rgba(2, 119, 189, 0.1); color: #0277bd;">
+                    <i class="fas fa-shopping-cart"></i>
+                </div>
+                <div class="stat-card-value">{{ transactions_today|default:0 }}</div>
+                <div class="stat-card-label">Transactions Today</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-card" style="--role-primary: #0277bd;">
+                <div class="stat-card-icon" style="background: rgba(2, 119, 189, 0.1); color: #0277bd;">
+                    <i class="fas fa-undo"></i>
+                </div>
+                <div class="stat-card-value">{{ pending_returns|default:0 }}</div>
+                <div class="stat-card-label">Pending Returns</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-card" style="--role-primary: #0277bd;">
+                <div class="stat-card-icon" style="background: rgba(2, 119, 189, 0.1); color: #0277bd;">
+                    <i class="fas fa-money-bill-alt"></i>
+                </div>
+                <div class="stat-card-value">GH₵ {{ cash_drawer|floatformat:2 }}</div>
+                <div class="stat-card-label">Cash Drawer</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- POS Interface Preview -->
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <div class="dashboard-card">
+                <div class="dashboard-card-header">
+                    <h5 class="dashboard-card-title mb-0">Point of Sale</h5>
+                    <a href="{% url 'pos' %}" class="btn btn-sm btn-primary">
+                        <i class="fas fa-expand me-1"></i>Full Screen POS
+                    </a>
+                </div>
+                <div class="row g-3">
+                    <div class="col-md-8">
+                        <div class="input-group mb-3">
+                            <span class="input-group-text"><i class="fas fa-search"></i></span>
+                            <input type="text" class="form-control" placeholder="Search product or scan barcode...">
+                        </div>
+                        <div class="row g-2">
+                            {% for product in top_products|slice:":6" %}
+                            <div class="col-md-4">
+                                <div class="card h-100">
+                                    <div class="card-body text-center">
+                                        <i class="fas fa-box fa-2x text-primary mb-2"></i>
+                                        <h6 class="card-title">{{ product.product__name|truncatewords:3 }}</h6>
+                                        <p class="text-muted small mb-2">GH₵ {{ product.total_revenue|floatformat:2 }}</p>
+                                        <small class="text-muted">Qty: {{ product.total_qty }}</small>
+                                    </div>
+                                </div>
+                            </div>
+                            {% empty %}
+                            <div class="col-12">
+                                <p class="text-muted text-center">No products sold today</p>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card">
+                            <div class="card-header bg-primary text-white">
+                                <h6 class="mb-0">Current Sale</h6>
+                            </div>
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between mb-2">
+                                    <span>Subtotal:</span>
+                                    <strong>GH₵ 0.00</strong>
+                                </div>
+                                <div class="d-flex justify-content-between mb-2">
+                                    <span>VAT (20%):</span>
+                                    <strong>GH₵ 0.00</strong>
+                                </div>
+                                <hr>
+                                <div class="d-flex justify-content-between mb-3">
+                                    <span><strong>Total:</strong></span>
+                                    <strong class="fs-5">GH₵ 0.00</strong>
+                                </div>
+                                <div class="d-grid gap-2">
+                                    <a href="{% url 'pos' %}" class="btn btn-success w-100">
+                                        <i class="fas fa-check me-2"></i>Complete Sale
+                                    </a>
+                                    <a href="{% url 'dashboard' %}" class="btn btn-secondary w-100">
+                                        <i class="fas fa-times me-2"></i>Cancel
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="dashboard-card">
+                <div class="dashboard-card-header">
+                    <h5 class="dashboard-card-title mb-0">Cash Drawer Status</h5>
+                </div>
+                <div class="text-center mb-4">
+                    <div class="display-4 text-primary mb-2">GH₵ {{ cash_drawer|floatformat:2 }}</div>
+                    <p class="text-muted mb-0">Current Balance</p>
+                </div>
+                <div class="d-grid gap-2">
+                    {% if cash_drawer > 0 %}
+                    <a href="{% url 'drawer_status' %}" class="btn btn-primary">
+                        <i class="fas fa-eye me-2"></i>View Drawer
+                    </a>
+                    {% else %}
+                    <a href="{% url 'open_drawer' %}" class="btn btn-success">
+                        <i class="fas fa-unlock me-2"></i>Open Drawer
+                    </a>
+                    {% endif %}
+                </div>
+                <hr>
+                <div class="small">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span>Opening Balance:</span>
+                        <strong>GH₵ {{ cash_drawer_opening|floatformat:2 }}</strong>
+                    </div>
+                    <div class="d-flex justify-content-between mb-1">
+                        <span>Sales (Cash):</span>
+                        <strong>GH₵ {{ cash_drawer_sales|floatformat:2 }}</strong>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <span>Expected:</span>
+                        <strong>GH₵ {{ cash_drawer_expected|floatformat:2 }}</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Transactions -->
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <div class="dashboard-card">
+                <div class="dashboard-card-header">
+                    <h5 class="dashboard-card-title mb-0">Recent Transactions</h5>
+                    <a href="{% url 'invoices' %}" class="btn btn-sm btn-outline-primary">
+                        <i class="fas fa-list me-1"></i>View All
+                    </a>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Invoice #</th>
+                                <th>Customer</th>
+                                <th>Amount</th>
+                                <th>Payment Method</th>
+                                <th>Date & Time</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for sale in recent_sales %}
+                            <tr>
+                                <td>{{ sale.invoice_number }}</td>
+                                <td>{% if sale.customer_name %}{{ sale.customer_name }}{% elif sale.customer %}{{ sale.customer.name }}{% else %}Walk-in{% endif %}</td>
+                                <td>GH₵ {{ sale.total_amount|floatformat:2 }}</td>
+                                <td>
+                                    <span class="badge bg-{% if sale.payment_method == 'cash' %}success{% elif sale.payment_method == 'credit' %}warning{% else %}primary{% endif %}">
+                                        {{ sale.get_payment_method_display }}
+                                    </span>
+                                </td>
+                                <td>{{ sale.sale_date|date:"Y-m-d H:i" }}</td>
+                                <td>
+                                    <a href="{% url 'view_invoice' sale.id %}" class="btn btn-sm btn-outline-info" title="View">
+                                        <i class="fas fa-eye"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="6" class="text-center text-muted">No recent transactions</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Daily Sales Chart -->
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <div class="dashboard-card">
+                <div class="dashboard-card-header d-flex justify-content-between align-items-center">
+                    <h5 class="dashboard-card-title mb-0">Daily Sales Trend</h5>
+                    <form method="get" class="d-flex gap-2 align-items-center sales-filter-form">
+                        <select name="date_filter" class="form-select form-select-sm" id="dateFilter" style="width: auto;">
+                            <option value="today" {% if date_filter|default:'week' == 'today' %}selected{% endif %}>Today</option>
+                            <option value="week" {% if date_filter|default:'week' == 'week' or not date_filter %}selected{% endif %}>This Week</option>
+                            <option value="month" {% if date_filter|default:'week' == 'month' %}selected{% endif %}>This Month</option>
+                            <option value="year" {% if date_filter|default:'week' == 'year' %}selected{% endif %}>This Year</option>
+                            <option value="date" {% if date_filter|default:'week' == 'date' %}selected{% endif %}>Actual Date</option>
+                            <option value="custom" {% if date_filter|default:'week' == 'custom' %}selected{% endif %}>Custom Range</option>
+                        </select>
+                        <div id="actualDateInput" class="{% if date_filter|default:'week' == 'date' %}d-block{% else %}d-none{% endif %}">
+                            <input type="date" name="actual_date" class="form-control form-control-sm" value="{{ actual_date|default:'' }}" style="width: auto;">
+                        </div>
+                        <div id="customDateRange" class="d-flex gap-2 {% if date_filter|default:'week' == 'custom' %}d-flex{% else %}d-none{% endif %}">
+                            <input type="date" name="date_from" class="form-control form-control-sm" value="{{ date_from|default:'' }}" style="width: auto;">
+                            <input type="date" name="date_to" class="form-control form-control-sm" value="{{ date_to|default:'' }}" style="width: auto;">
+                        </div>
+                        <button type="submit" class="btn btn-sm btn-primary">
+                            <i class="fas fa-filter"></i>
+                        </button>
+                        <a href="{% url 'dashboard' %}" class="btn btn-sm btn-secondary">
+                            <i class="fas fa-redo"></i>
+                        </a>
+                    </form>
+                </div>
+                <div style="height: 300px;">
+                    <canvas id="dailySalesChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cash Drawer Transactions -->
+    {% if cash_transactions %}
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <div class="dashboard-card">
+                <div class="dashboard-card-header">
+                    <h5 class="dashboard-card-title mb-0">
+                        <i class="fas fa-history me-2"></i>Cash Drawer Transactions
+                    </h5>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Time</th>
+                                <th>Type</th>
+                                <th>Amount</th>
+                                <th>Description</th>
+                                <th>Instructed By</th>
+                                <th>Performed By</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for transaction in cash_transactions %}
+                            <tr>
+                                <td>{{ transaction.created_at|date:"H:i" }}</td>
+                                <td>
+                                    <span class="badge bg-{% if transaction.transaction_type == 'sale' %}success{% elif transaction.transaction_type == 'drop' %}warning{% elif transaction.transaction_type == 'paid_out' %}info{% elif transaction.transaction_type == 'refund' %}danger{% else %}secondary{% endif %}">
+                                        {{ transaction.get_transaction_type_display }}
+                                    </span>
+                                </td>
+                                <td>GH₵ {{ transaction.amount|floatformat:2 }}</td>
+                                <td>{{ transaction.description|truncatewords:10 }}</td>
+                                <td>
+                                    {% if transaction.instructed_by %}
+                                        {{ transaction.instructed_by.get_full_name|default:transaction.instructed_by.username }}
+                                    {% else %}
+                                        <span class="text-muted">-</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ transaction.created_by.get_full_name|default:transaction.created_by.username }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="6" class="text-center text-muted">No transactions yet</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{{ daily_labels|json_script:"daily-labels-data" }}
+{{ daily_sales_data|json_script:"daily-sales-data" }}
+<script>
+    // Daily Sales Chart
+    (function() {
+        const dailySalesCtx = document.getElementById('dailySalesChart');
+        if (!dailySalesCtx) return;
+        
+        // Get chart data from JSON script tags
+        var labelsElement = document.getElementById('daily-labels-data');
+        var dataElement = document.getElementById('daily-sales-data');
+        
+        var chartLabels = labelsElement ? JSON.parse(labelsElement.textContent) : [];
+        var chartData = dataElement ? JSON.parse(dataElement.textContent) : [];
+        
+        // Ensure we have valid arrays with default values
+        if (!Array.isArray(chartLabels) || chartLabels.length === 0) {
+            chartLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+        }
+        if (!Array.isArray(chartData) || chartData.length === 0) {
+            chartData = [0, 0, 0, 0, 0, 0, 0];
+        }
+        
+        // Create chart
+        new Chart(dailySalesCtx, {
+            type: 'line',
+            data: {
+                labels: chartLabels,
+                datasets: [{
+                    label: 'Sales (GH₵)',
+                    data: chartData,
+                    borderColor: '#0277bd',
+                    backgroundColor: 'rgba(2, 119, 189, 0.1)',
+                    tension: 0.4,
+                    fill: true
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true
+                    }
+                }
+            }
+        });
+    })();
+    
+    // Date filter toggle for custom range and actual date
+    (function() {
+        const dateFilter = document.getElementById('dateFilter');
+        const customDateRange = document.getElementById('customDateRange');
+        const actualDateInput = document.getElementById('actualDateInput');
+        
+        if (dateFilter) {
+            // Initialize display state
+            function toggleDateInputs() {
+                const value = dateFilter.value;
+                if (value === 'custom') {
+                    if (customDateRange) {
+                        customDateRange.classList.remove('d-none');
+                        customDateRange.classList.add('d-flex');
+                    }
+                    if (actualDateInput) {
+                        actualDateInput.classList.remove('d-block');
+                        actualDateInput.classList.add('d-none');
+                    }
+                } else if (value === 'date') {
+                    if (customDateRange) {
+                        customDateRange.classList.remove('d-flex');
+                        customDateRange.classList.add('d-none');
+                    }
+                    if (actualDateInput) {
+                        actualDateInput.classList.remove('d-none');
+                        actualDateInput.classList.add('d-block');
+                    }
+                } else {
+                    if (customDateRange) {
+                        customDateRange.classList.remove('d-flex');
+                        customDateRange.classList.add('d-none');
+                    }
+                    if (actualDateInput) {
+                        actualDateInput.classList.remove('d-block');
+                        actualDateInput.classList.add('d-none');
+                    }
+                }
+            }
+            
+            // Set initial state
+            toggleDateInputs();
+            
+            // Handle changes
+            dateFilter.addEventListener('change', toggleDateInputs);
+        }
+    })();
+</script>
+{% endblock %}

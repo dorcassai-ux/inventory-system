@@ -1,0 +1,119 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Expenses - Store Back Office - Inventory Management System{% endblock %}
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Back Office{% endblock %}
+{% block role_styles %}
+<style>:root { --role-primary: #4a148c; --role-accent: #a5f3fc; }</style>
+{% endblock %}
+{% block sidebar_title %}Store Back Office{% endblock %}
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <h2><i class="fas fa-file-invoice-dollar me-2"></i>Expenses</h2>
+        <div class="btn-group">
+            <a href="{% url expense_add_url %}" class="btn btn-primary"><i class="fas fa-plus me-1"></i>Add Expense</a>
+            <a href="{% url 'expense_categories' %}" class="btn btn-outline-primary"><i class="fas fa-folder me-1"></i>Expense Categories</a>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-3">
+                <div class="col-md-2">
+                    <label class="form-label">Status</label>
+                    <select name="status" class="form-select">
+                        <option value="">All</option>
+                        <option value="draft" {% if status_filter == 'draft' %}selected{% endif %}>Draft</option>
+                        <option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>Pending</option>
+                        <option value="approved" {% if status_filter == 'approved' %}selected{% endif %}>Approved</option>
+                        <option value="rejected" {% if status_filter == 'rejected' %}selected{% endif %}>Rejected</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Category</label>
+                    <select name="category" class="form-select">
+                        <option value="">All</option>
+                        {% for cat in categories %}
+                        <option value="{{ cat.id }}" {% if category_filter|stringformat:"s" == cat.id|stringformat:"s" %}selected{% endif %}>{{ cat.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">From</label>
+                    <input type="date" name="date_from" class="form-control" value="{{ date_from|default:'' }}">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">To</label>
+                    <input type="date" name="date_to" class="form-control" value="{{ date_to|default:'' }}">
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" class="btn btn-outline-primary"><i class="fas fa-filter me-1"></i>Filter</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Expense ID</th>
+                        <th>Date</th>
+                        <th>Category</th>
+                        <th>Vendor</th>
+                        <th>Amount</th>
+                        <th>VAT/Input</th>
+                        <th>Status</th>
+                        <th>Recorded by</th>
+                        <th>Approved by</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for e in expenses %}
+                    <tr>
+                        <td><strong>{{ e.expense_id|default:e.id }}</strong></td>
+                        <td>{{ e.expense_date }}</td>
+                        <td>{{ e.category.name }}</td>
+                        <td>{{ e.vendor|default:"—" }}</td>
+                        <td>GH₵{{ e.amount }}</td>
+                        <td>GH₵{{ e.vat_amount }} / GH₵{{ e.input_vat_amount }}</td>
+                        <td>
+                            <span class="badge {% if e.status == 'approved' %}bg-success{% elif e.status == 'pending' %}bg-warning{% elif e.status == 'rejected' %}bg-danger{% else %}bg-secondary{% endif %}">{{ e.status }}</span>
+                        </td>
+                        <td>{{ e.recorded_by.get_full_name|default:e.recorded_by.username }}</td>
+                        <td>{% if e.approved_by %}{{ e.approved_by.get_full_name|default:e.approved_by.username }}{% else %}—{% endif %}</td>
+                        <td>
+                            {% if e.status != 'approved' %}
+                            <a href="{% url 'expense_edit' expense_id=e.id %}" class="btn btn-sm btn-outline-primary">Edit</a>
+                            {% endif %}
+                            {% if e.status == 'pending' %}
+                            <a href="{% url 'expense_approve' expense_id=e.id %}" class="btn btn-sm btn-outline-success">Approve</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="10" class="text-center text-muted">No expenses found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if expenses.has_other_pages %}
+        <div class="card-footer d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <span class="text-muted">Page {{ expenses.number }} of {{ expenses.paginator.num_pages }}</span>
+            <ul class="pagination pagination-sm mb-0">
+                {% if expenses.has_previous %}<li class="page-item"><a class="page-link" href="?page={{ expenses.previous_page_number }}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if category_filter %}&category={{ category_filter }}{% endif %}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}">Previous</a></li>{% endif %}
+                {% if expenses.has_next %}<li class="page-item"><a class="page-link" href="?page={{ expenses.next_page_number }}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if category_filter %}&category={{ category_filter }}{% endif %}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}">Next</a></li>{% endif %}
+            </ul>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,175 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Network Configuration - Administrator - Inventory Management System{% endblock %}
+
+{% block role_name %}admin{% endblock %}
+{% block role_display %}Administrator{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #1a237e;
+    --role-accent: #ffd700;
+    --role-primary-rgb: 26, 35, 126;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}System Admin{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block bottombar %}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-network-wired me-2"></i>Network Configuration</h2>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Server Configuration</h5>
+                </div>
+                <div class="card-body">
+                    <form method="post">
+                        {% csrf_token %}
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                {{ form.server_ip.label_tag }}
+                                {{ form.server_ip }}
+                            </div>
+                            <div class="col-md-6">
+                                {{ form.server_port.label_tag }}
+                                {{ form.server_port }}
+                            </div>
+                            <div class="col-md-12">
+                                <div class="form-check">
+                                    {{ form.is_active }}
+                                    <label class="form-check-label" for="{{ form.is_active.id_for_label }}">
+                                        {{ form.is_active.label }}
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mt-4">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-save me-2"></i>Save Configuration
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Current Status</h5>
+                </div>
+                <div class="card-body">
+                    <p><strong>Server IP:</strong> {{ config.server_ip }}</p>
+                    <p><strong>Port:</strong> {{ config.server_port }}</p>
+                    <p><strong>Status:</strong> 
+                        {% if config.is_active %}
+                            <span class="badge bg-success">Active</span>
+                        {% else %}
+                            <span class="badge bg-secondary">Inactive</span>
+                        {% endif %}
+                    </p>
+                    <p class="text-muted small">Last Updated: {{ config.last_updated|date:"M d, Y H:i" }}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mt-4">
+        <div class="card-header">
+            <h5 class="mb-0"><i class="fas fa-stethoscope me-2"></i>Network Diagnostics</h5>
+        </div>
+        <div class="card-body">
+            <div class="row g-3 mb-4">
+                <div class="col-md-6">
+                    <div class="p-3 bg-light rounded">
+                        <h6 class="text-muted mb-2">Configured server URL</h6>
+                        <p class="mb-2 font-monospace">{{ server_url }}</p>
+                        <a href="{{ server_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary">
+                            <i class="fas fa-external-link-alt me-1"></i>Test in new tab
+                        </a>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="p-3 bg-light rounded">
+                        <h6 class="text-muted mb-2">Current request host</h6>
+                        <p class="mb-0 font-monospace">{{ request_host }}</p>
+                        <small class="text-muted">This is how the browser reached the app.</small>
+                    </div>
+                </div>
+            </div>
+            <h6 class="mb-2">Connection checklist</h6>
+            <ul class="small text-muted">
+                <li>Ensure the server is running (e.g. <code>python manage.py runserver 0.0.0.0:{{ config.server_port }}</code> for LAN access).</li>
+                <li>If using Windows Firewall, allow Python or port {{ config.server_port }} for private networks.</li>
+                <li>Other devices must use this machine’s LAN IP and the same port (see LAN discovery below).</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="card mt-4">
+        <div class="card-header">
+            <h5 class="mb-0"><i class="fas fa-wifi me-2"></i>LAN discovery</h5>
+        </div>
+        <div class="card-body">
+            <h6 class="mb-2">What is LAN discovery?</h6>
+            <p class="text-muted small mb-3">LAN (Local Area Network) discovery shows the <strong>IP address(es)</strong> of this computer on your local network (e.g. your Wi‑Fi). Other devices on the <strong>same Wi‑Fi</strong> (like your phone) can try to open the app by visiting one of the URLs below. The app does not scan other devices; it only shows this server’s own addresses so you can type them on another device.</p>
+
+            <h6 class="mb-2">Addresses to use on other devices (e.g. your phone)</h6>
+            {% if local_ips %}
+            <div class="list-group mb-3">
+                {% for ip in local_ips %}
+                <div class="list-group-item d-flex justify-content-between align-items-center">
+                    <span class="font-monospace">http://{{ ip }}:{{ config.server_port }}</span>
+                    <button type="button" class="btn btn-sm btn-outline-secondary copy-url-btn" data-url="http://{{ ip }}:{{ config.server_port }}" title="Copy URL">
+                        <i class="fas fa-copy"></i> Copy
+                    </button>
+                </div>
+                {% endfor %}
+            </div>
+
+            {% else %}
+            <p class="text-muted mb-0">Could not detect local IPs on this machine. Use the configured server URL above and ensure the server is started with <code>0.0.0.0:{{ config.server_port }}</code> for LAN access.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+<script>
+document.querySelectorAll('.copy-url-btn').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+        var url = this.getAttribute('data-url');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(url).then(function() {
+                var icon = btn.querySelector('i');
+                var orig = icon.className;
+                icon.className = 'fas fa-check text-success';
+                setTimeout(function() { icon.className = orig; }, 1500);
+            });
+        } else {
+            var ta = document.createElement('textarea');
+            ta.value = url;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            var icon = btn.querySelector('i');
+            var orig = icon.className;
+            icon.className = 'fas fa-check text-success';
+            setTimeout(function() { icon.className = orig; }, 1500);
+        }
+    });
+});
+</script>
+{% endblock %}

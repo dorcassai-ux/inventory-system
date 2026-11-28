@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Receipt - {{ sale.invoice_number }}</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            padding: 20px;
+            max-width: 300px;
+            margin: 0 auto;
+        }
+        .receipt-header {
+            text-align: center;
+            margin-bottom: 15px;
+            border-bottom: 2px dashed #000;
+            padding-bottom: 10px;
+        }
+        .receipt-header h1 {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        .receipt-header p {
+            font-size: 10px;
+            margin: 2px 0;
+        }
+        .receipt-info {
+            margin: 10px 0;
+            font-size: 11px;
+        }
+        .receipt-info strong {
+            display: inline-block;
+            width: 80px;
+        }
+        .items-table {
+            width: 100%;
+            margin: 15px 0;
+            border-collapse: collapse;
+        }
+        .items-table th {
+            text-align: left;
+            border-bottom: 1px solid #000;
+            padding: 5px 0;
+            font-size: 10px;
+        }
+        .items-table td {
+            padding: 3px 0;
+            font-size: 11px;
+        }
+        .items-table .text-right {
+            text-align: right;
+        }
+        .items-table .text-center {
+            text-align: center;
+        }
+        .totals {
+            margin-top: 10px;
+            border-top: 1px dashed #000;
+            padding-top: 10px;
+        }
+        .total-row {
+            display: flex;
+            justify-content: space-between;
+            margin: 3px 0;
+            font-size: 11px;
+        }
+        .total-row.grand-total {
+            border-top: 2px solid #000;
+            padding-top: 5px;
+            margin-top: 5px;
+            font-weight: bold;
+            font-size: 14px;
+        }
+        .footer {
+            text-align: center;
+            margin-top: 20px;
+            padding-top: 10px;
+            border-top: 2px dashed #000;
+            font-size: 10px;
+        }
+        @media print {
+            body {
+                padding: 10px;
+            }
+            @page {
+                size: 80mm auto;
+                margin: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="receipt-header">
+        {% if store_name and store_name != 'Grocery Store' %}
+        <h1>{{ store_name }}</h1>
+        {% endif %}
+        {% if store_address %}
+        <p>{{ store_address }}</p>
+        {% endif %}
+        {% if store_phone %}
+        <p>Tel: {{ store_phone }}</p>
+        {% endif %}
+        {% if store_email %}
+        <p>{{ store_email }}</p>
+        {% endif %}
+    </div>
+
+    <div class="receipt-info">
+        <div><strong>Invoice:</strong> {{ sale.invoice_number }}</div>
+        <div><strong>Date:</strong> {{ sale.sale_date|date:"M d, Y H:i" }}</div>
+        {% if sale.customer %}
+        <div><strong>Customer:</strong> {{ sale.customer.name }}</div>
+        {% elif sale.customer_name %}
+        <div><strong>Customer:</strong> {{ sale.customer_name }}</div>
+        {% endif %}
+    </div>
+
+    <table class="items-table">
+        <thead>
+            <tr>
+                <th>Item</th>
+                <th class="text-center">Qty</th>
+                <th class="text-right">Price</th>
+                <th class="text-right">Total</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in sale_items %}
+            <tr>
+                <td>{{ item.product.name }}</td>
+                <td class="text-center">{{ item.quantity }} {{ item.product.unit|slice:":1" }}</td>
+                <td class="text-right">GH₵ {{ item.unit_price|default:0|floatformat:2 }}</td>
+                <td class="text-right">GH₵ {{ item.line_total|default:0|floatformat:2 }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <div class="totals">
+        <div class="total-row">
+            <span>Subtotal:</span>
+            <span>GH₵ {{ subtotal|floatformat:2 }}</span>
+        </div>
+        {% if discount > 0 %}
+        <div class="total-row">
+            <span>Discount:</span>
+            <span>-GH₵ {{ discount|floatformat:2 }}</span>
+        </div>
+        {% endif %}
+        {% if vat > 0 %}
+        <div class="total-row">
+            <span>VAT:</span>
+            <span>GH₵ {{ vat|floatformat:2 }}</span>
+        </div>
+        {% endif %}
+        <div class="total-row grand-total">
+            <span>TOTAL:</span>
+            <span>GH₵ {{ total|floatformat:2 }}</span>
+        </div>
+        <div class="total-row">
+            <span>Amount Paid:</span>
+            <span>GH₵ {{ amount_paid|floatformat:2 }}</span>
+        </div>
+        <div class="total-row">
+            <span>Balance:</span>
+            <span>GH₵ {{ balance|floatformat:2 }}</span>
+        </div>
+    </div>
+
+    <div class="receipt-info">
+        <div><strong>Payment:</strong> {{ sale.get_payment_method_display|upper }}</div>
+    </div>
+
+    {% if sale.notes %}
+    <div class="receipt-info">
+        <div><strong>Notes:</strong> {{ sale.notes }}</div>
+    </div>
+    {% endif %}
+
+    <div class="footer">
+        <p>Thank you for your business!</p>
+        <p>{{ sale.sale_date|date:"M d, Y H:i" }}</p>
+    </div>
+
+    <script>
+        window.onload = function() {
+            window.print();
+        }
+    </script>
+</body>
+</html>

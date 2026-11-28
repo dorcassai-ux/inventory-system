@@ -1,0 +1,109 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Returns & Damage - Stock - Inventory Management System{% endblock %}
+{% block role_name %}stock{% endblock %}
+{% block role_display %}Stock Keeper{% endblock %}
+{% block role_styles %}
+<style>:root { --role-primary: #e65100; --role-accent: #c8e6c9; }</style>
+{% endblock %}
+{% block sidebar_title %}Stock Keeper{% endblock %}
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_stock.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-undo me-2"></i>Returns, Damage & Wrong Transactions</h2>
+        <a href="{% url 'inventory_index' %}" class="btn btn-outline-secondary">Dashboard</a>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label">Status</label>
+                    <select name="status" class="form-select">
+                        <option value="">All</option>
+                        <option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>Pending</option>
+                        <option value="approved" {% if status_filter == 'approved' %}selected{% endif %}>Approved</option>
+                        <option value="processed" {% if status_filter == 'processed' %}selected{% endif %}>Processed</option>
+                        <option value="refunded" {% if status_filter == 'refunded' %}selected{% endif %}>Refunded</option>
+                        <option value="rejected" {% if status_filter == 'rejected' %}selected{% endif %}>Rejected</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Item condition</label>
+                    <select name="condition" class="form-select">
+                        <option value="">All</option>
+                        <option value="new" {% if condition_filter == 'new' %}selected{% endif %}>New/Unopened</option>
+                        <option value="opened" {% if condition_filter == 'opened' %}selected{% endif %}>Opened/Used</option>
+                        <option value="damaged" {% if condition_filter == 'damaged' %}selected{% endif %}>Damaged</option>
+                        <option value="defective" {% if condition_filter == 'defective' %}selected{% endif %}>Defective</option>
+                        <option value="expired" {% if condition_filter == 'expired' %}selected{% endif %}>Expired</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Disposition</label>
+                    <select name="disposition" class="form-select">
+                        <option value="">All</option>
+                        <option value="pending" {% if disposition_filter == 'pending' %}selected{% endif %}>Pending</option>
+                        <option value="restocked" {% if disposition_filter == 'restocked' %}selected{% endif %}>Restocked</option>
+                        <option value="waste" {% if disposition_filter == 'waste' %}selected{% endif %}>Waste/Scrap</option>
+                        <option value="supplier_credit" {% if disposition_filter == 'supplier_credit' %}selected{% endif %}>Supplier Credit</option>
+                        <option value="destroyed" {% if disposition_filter == 'destroyed' %}selected{% endif %}>Destroyed</option>
+                    </select>
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" class="btn btn-outline-primary"><i class="fas fa-filter me-1"></i>Filter</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Return #</th>
+                        <th>Date</th>
+                        <th>Sale / Invoice</th>
+                        <th>Customer</th>
+                        <th>Refund (GH₵)</th>
+                        <th>Status</th>
+                        <th>Items (condition / disposition)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in returns %}
+                    <tr>
+                        <td><strong>{{ r.return_number }}</strong></td>
+                        <td>{{ r.created_at|date:"Y-m-d H:i" }}</td>
+                        <td>#{{ r.sale.id }} {{ r.sale.invoice_number|default:"" }}</td>
+                        <td>{{ r.customer.name|default:"—" }}</td>
+                        <td>{{ r.refund_amount|floatformat:2 }}</td>
+                        <td><span class="badge bg-secondary">{{ r.status }}</span></td>
+                        <td>
+                            {% for item in r.items.all %}
+                            <span class="d-block small">
+                                {{ item.product.name|default:"?" }} x {{ item.quantity }} —
+                                <span class="text-muted">{{ item.get_condition_display }}</span> /
+                                <span class="text-muted">{{ item.get_disposition_display }}</span>
+                                {% if item.reason %}({{ item.reason }}){% endif %}
+                            </span>
+                            {% empty %}
+                            —
+                            {% endfor %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="7" class="text-center text-muted">No returns found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

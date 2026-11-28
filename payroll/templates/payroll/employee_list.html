@@ -1,0 +1,92 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Employees - Payroll - Inventory Management System{% endblock %}
+{% block role_name %}{% if profile.is_admin %}admin{% else %}accountant{% endif %}{% endblock %}
+{% block role_display %}{% if profile.is_admin %}Administrator{% else %}Accountant{% endif %}{% endblock %}
+{% block role_styles %}
+<style>:root { --role-primary: {% if profile.is_admin %}#1a237e{% else %}#4a148c{% endif %}; --role-accent: {% if profile.is_admin %}#ffd700{% else %}#a5f3fc{% endif %}; }</style>
+{% endblock %}
+{% block sidebar_title %}Payroll{% endblock %}
+{% block sidebar_menu %}
+{% include 'payroll/includes/payroll_sidebar_menu.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <h2><i class="fas fa-users me-2"></i>Employees</h2>
+        <div class="d-flex align-items-center gap-2">
+            <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary btn-sm"><i class="fas fa-home me-1"></i>Dashboard</a>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-3">
+                <div class="col-md-3">
+                    <input type="text" name="search" class="form-control" placeholder="Search name, ID, position..." value="{{ search }}">
+                </div>
+                <div class="col-md-2">
+                    <select name="active" class="form-select">
+                        <option value="">All</option>
+                        <option value="1" {% if active_filter == '1' %}selected{% endif %}>Active</option>
+                        <option value="0" {% if active_filter == '0' %}selected{% endif %}>Inactive</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-outline-primary"><i class="fas fa-search me-1"></i>Filter</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <p class="text-muted mb-2"><strong>Total employees:</strong> {{ employee_count }}</p>
+
+    <div class="card">
+        <div class="card-body table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Employee ID</th>
+                        <th>Name</th>
+                        <th>Position</th>
+                        <th>Department</th>
+                        <th>Hire Date</th>
+                        <th>Monthly Salary</th>
+                        <th>Status</th>
+                        {% if profile.is_accountant %}<th>Bank</th>{% endif %}
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for emp in employees %}
+                    <tr class="{% if not emp.is_active %}table-secondary{% endif %}">
+                        <td>{{ emp.employee_id }}</td>
+                        <td>{{ emp.name }}</td>
+                        <td>{{ emp.position }}</td>
+                        <td>{{ emp.department|default:"—" }}</td>
+                        <td>{{ emp.hire_date|date:"M d, Y" }}</td>
+                        <td>{{ emp.monthly_salary }}</td>
+                        <td>
+                            {% if emp.is_active %}<span class="badge bg-success">Active</span>{% else %}<span class="badge bg-secondary">Inactive</span>{% endif %}
+                        </td>
+                        {% if profile.is_accountant %}
+                        <td>{{ emp.bank_name|default:"—" }} {% if emp.bank_account %}({{ emp.bank_account }}){% endif %}</td>
+                        {% endif %}
+                        <td>
+                            <a href="{% url 'payroll:employee_detail' emp.pk %}" class="btn btn-sm btn-outline-info me-1"><i class="fas fa-eye me-1"></i>View</a>
+                            {% if profile.is_accountant and emp.is_active %}
+                            <a href="{% url 'payroll:payment_create_for_employee' emp.pk %}" class="btn btn-sm btn-success"><i class="fas fa-money-bill-wave me-1"></i>Pay Salary</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="{% if profile.is_accountant %}9{% else %}8{% endif %}" class="text-center text-muted">No employees found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,77 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ attribute|yesno:"Edit,Add" }} Attribute - {{ category.name }} - Admin{% endblock %}
+{% block role_name %}admin{% endblock %}
+{% block role_display %}Administrator{% endblock %}
+{% block sidebar_title %}System Admin{% endblock %}
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'mm_admin_category_list' %}">Categories</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'mm_admin_category_attributes' category.pk %}">{{ category.name }}</a></li>
+            <li class="breadcrumb-item active">{{ attribute|yesno:"Edit,Add" }} Attribute</li>
+        </ol>
+    </nav>
+    <h2 class="mb-4">{{ attribute|yesno:"Edit,Add" }} Attribute</h2>
+    <div class="card">
+        <div class="card-body">
+            <form method="post">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label class="form-label">Name *</label>
+                    <input type="text" name="name" class="form-control" value="{{ attribute.name|default:'' }}" placeholder="e.g. Cut Type, Brand, Batch Number" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Control type</label>
+                    <select name="type" class="form-select">
+                        <option value="text" {% if attribute.type == 'text' %}selected{% endif %}>Textbox</option>
+                        <option value="dropdown" {% if attribute.type == 'dropdown' %}selected{% endif %}>Dropdown</option>
+                        <option value="radio" {% if attribute.type == 'radio' %}selected{% endif %}>Radio</option>
+                        <option value="date" {% if attribute.type == 'date' %}selected{% endif %}>Date</option>
+                        <option value="year" {% if attribute.type == 'year' %}selected{% endif %}>Year</option>
+                        <option value="checkbox" {% if attribute.type == 'checkbox' %}selected{% endif %}>Checkbox</option>
+                        <option value="number" {% if attribute.type == 'number' %}selected{% endif %}>Number</option>
+                        <option value="boolean" {% if attribute.type == 'boolean' %}selected{% endif %}>Yes/No</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Values accepted</label>
+                    <select name="value_type" class="form-select">
+                        {% for value, label in value_types %}
+                        <option value="{{ value }}" {% if attribute and attribute.value_type == value %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Display order</label>
+                    <input type="number" name="display_order" class="form-control" value="{{ attribute.display_order|default:0 }}" min="0">
+                </div>
+                <div class="mb-3">
+                    <div class="form-check">
+                        <input type="checkbox" name="is_required" class="form-check-input" id="req" {% if attribute.is_required %}checked{% endif %}>
+                        <label class="form-check-label" for="req">Required</label>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Parent attribute (dependency)</label>
+                    <select name="parent_attribute" class="form-select">
+                        <option value="">— None —</option>
+                        {% for p in parent_attributes %}
+                        <option value="{{ p.pk }}" {% if attribute.parent_attribute_id == p.pk %}selected{% endif %}>{{ p.name }}</option>
+                        {% endfor %}
+                    </select>
+                    <small class="text-muted">Child dropdown options can be filtered by parent selection.</small>
+                </div>
+                <button type="submit" class="btn btn-primary">Save</button>
+                <a href="{% url 'mm_admin_category_attributes' category.pk %}" class="btn btn-outline-secondary">Cancel</a>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ option|yesno:"Edit,Add" }} Option - {{ attribute.name }} - Admin{% endblock %}
+{% block role_name %}admin{% endblock %}
+{% block role_display %}Administrator{% endblock %}
+{% block sidebar_title %}System Admin{% endblock %}
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'mm_admin_category_list' %}">Categories</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'mm_admin_category_attributes' category.pk %}">{{ category.name }}</a></li>
+            <li class="breadcrumb-item active">{{ attribute.name }} – {{ option|yesno:"Edit,Add" }} option</li>
+        </ol>
+    </nav>
+    <h2 class="mb-4">{{ option|yesno:"Edit,Add" }} option: {{ attribute.name }}</h2>
+    <div class="card">
+        <div class="card-body">
+            <form method="post">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label class="form-label">Value (display text) *</label>
+                    <input type="text" name="value" class="form-control" value="{{ option.value|default:'' }}" placeholder="e.g. Breast, 0.5kg" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Code (for SKU)</label>
+                    <input type="text" name="short_code" class="form-control" value="{{ option.short_code|default:'' }}" placeholder="e.g. BRS, 05" maxlength="20">
+                    <small class="text-muted">Short code used in SKU pattern (e.g. CHK-{cut_code}-{weight_code}).</small>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Parent option (dependency)</label>
+                    <select name="parent_option" class="form-select">
+                        <option value="">— None —</option>
+                        {% for p in parent_options %}
+                        <option value="{{ p.pk }}" {% if option.parent_option_id == p.pk %}selected{% endif %}>{{ p.value }} ({{ p.short_code|default:"—" }})</option>
+                        {% endfor %}
+                    </select>
+                    <small class="text-muted">When set, this option is only valid when the parent option is selected.</small>
+                </div>
+                <button type="submit" class="btn btn-primary">Save</button>
+                <a href="{% url 'mm_admin_attribute_options_list' category.pk attribute.pk %}" class="btn btn-outline-secondary">Back to Options</a>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

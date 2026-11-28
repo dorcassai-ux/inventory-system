@@ -1,0 +1,90 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Start Return - Inventory Management System{% endblock %}
+
+{% block role_name %}sales{% endblock %}
+{% block role_display %}Salesperson{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #0277bd;
+    --role-accent: #ff7043;
+    --role-primary-rgb: 2, 119, 189;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Salesperson{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_sales.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-undo me-2"></i>Process Return</h2>
+        <a href="{% url 'pos' %}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Back to POS
+        </a>
+    </div>
+
+    <div class="row">
+        <div class="col-md-8 mx-auto">
+            <div class="card">
+                <div class="card-header bg-warning text-white">
+                    <h5 class="mb-0"><i class="fas fa-search me-2"></i>Find Original Sale</h5>
+                </div>
+                <div class="card-body">
+                    <form method="get" action="{% url 'return_start' %}">
+                        <div class="mb-3">
+                            <label class="form-label">Search by Invoice Number, Receipt Number, or Customer Phone</label>
+                            <div class="input-group">
+                                <span class="input-group-text"><i class="fas fa-search"></i></span>
+                                <input type="text" 
+                                       class="form-control form-control-lg" 
+                                       name="search" 
+                                       value="{{ search_query }}"
+                                       placeholder="Enter invoice number, receipt number, or customer phone..."
+                                       autofocus
+                                       required>
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="fas fa-search me-2"></i>Search
+                                </button>
+                            </div>
+                            <small class="form-text text-muted">
+                                You can search by invoice number, receipt number, customer phone number, or customer name
+                            </small>
+                        </div>
+                    </form>
+
+                    {% if sale %}
+                    <hr>
+                    <div class="alert alert-success">
+                        <h6><i class="fas fa-check-circle me-2"></i>Sale Found</h6>
+                        <p class="mb-1"><strong>Invoice #:</strong> {{ sale.invoice_number }}</p>
+                        <p class="mb-1"><strong>Date:</strong> {{ sale.sale_date|date:"M d, Y H:i" }}</p>
+                        <p class="mb-1"><strong>Customer:</strong> 
+                            {% if sale.customer %}{{ sale.customer.name }}{% elif sale.customer_name %}{{ sale.customer_name }}{% else %}Walk-in{% endif %}
+                        </p>
+                        <p class="mb-1"><strong>Total:</strong> GH₵ {{ sale.total_amount|floatformat:2 }}</p>
+                        <p class="mb-0"><strong>Items:</strong> {{ sale.items.count }} item(s)</p>
+                    </div>
+                    <div class="d-grid">
+                        <a href="{% url 'return_select_items' sale.id %}" class="btn btn-success btn-lg">
+                            <i class="fas fa-arrow-right me-2"></i>Continue to Select Items
+                        </a>
+                    </div>
+                    {% elif search_query %}
+                    <div class="alert alert-warning mt-3">
+                        <i class="fas fa-exclamation-triangle me-2"></i>No sale found matching "{{ search_query }}"
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

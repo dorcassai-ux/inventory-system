@@ -1,0 +1,192 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Expiry Management - Inventory Management System{% endblock %}
+
+{% block role_name %}stock{% endblock %}
+{% block role_display %}Stock Keeper{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #e65100;
+    --role-accent: #c8e6c9;
+    --role-primary-rgb: 230, 81, 0;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Stock Keeper{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_stock.html' %}
+{% endblock %}
+
+{% block alerts_list %}
+<div class="alert-item alert-urgent">
+    <div class="d-flex justify-content-between align-items-start">
+        <div>
+            <strong>Critical Low Stock</strong>
+            <p class="mb-0 text-muted small">5 items below critical threshold</p>
+        </div>
+        <small class="text-muted">5 min ago</small>
+    </div>
+</div>
+<div class="alert-item alert-warning">
+    <div class="d-flex justify-content-between align-items-start">
+        <div>
+            <strong>Expiring Products</strong>
+            <p class="mb-0 text-muted small">8 products expiring in 7 days</p>
+        </div>
+        <small class="text-muted">1 hour ago</small>
+    </div>
+</div>
+<div class="alert-item alert-info">
+    <div class="d-flex justify-content-between align-items-start">
+        <div>
+            <strong>Pending Delivery</strong>
+            <p class="mb-0 text-muted small">4 deliveries scheduled today</p>
+        </div>
+        <small class="text-muted">2 hours ago</small>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-calendar-times me-2"></i>Expiry Management</h2>
+        <div>
+            <span class="badge bg-danger me-2">Expired: {{ expired|length }}</span>
+            <span class="badge bg-warning">Expiring Soon: {{ expiring_soon|length }}</span>
+        </div>
+    </div>
+
+    {% if expired %}
+    <div class="card mb-4 border-danger">
+        <div class="card-header bg-danger text-white">
+            <h5 class="mb-0"><i class="fas fa-exclamation-circle me-2"></i>Expired Items</h5>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Product</th>
+                            <th>Batch Number</th>
+                            <th class="text-end">Quantity</th>
+                            <th>Expiry Date</th>
+                            <th class="text-end">Value</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for batch in expired %}
+                        <tr>
+                            <td><strong>{{ batch.product.name }}</strong></td>
+                            <td><code>{{ batch.batch_number }}</code></td>
+                            <td class="text-end">{{ batch.quantity }} {{ batch.product.unit }}</td>
+                            <td class="text-danger">{{ batch.expiry_date|date:"M d, Y" }}</td>
+                            <td class="text-end">GH₵ {{ batch.quantity|floatformat:2 }}</td>
+                            <td>
+                                <button class="btn btn-sm btn-outline-danger">
+                                    <i class="fas fa-trash"></i> Dispose
+                                </button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="card mb-4">
+        <div class="card-header">
+            <h5 class="mb-0">Expiring Soon (Next 30 Days)</h5>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Product</th>
+                            <th>Batch Number</th>
+                            <th class="text-end">Quantity</th>
+                            <th>Expiry Date</th>
+                            <th>Days Remaining</th>
+                            <th class="text-end">Value</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in expiring_soon %}
+                        <tr>
+                            <td><strong>{{ item.batch.product.name }}</strong></td>
+                            <td><code>{{ item.batch.batch_number }}</code></td>
+                            <td class="text-end">{{ item.batch.quantity }} {{ item.batch.product.unit }}</td>
+                            <td>{{ item.batch.expiry_date|date:"M d, Y" }}</td>
+                            <td>
+                                <span class="badge bg-{% if item.days_to_expiry <= 7 %}danger{% elif item.days_to_expiry <= 14 %}warning{% else %}info{% endif %}">
+                                    {{ item.days_to_expiry }} days
+                                </span>
+                            </td>
+                            <td class="text-end">GH₵ {{ item.value|floatformat:2 }}</td>
+                            <td>
+                                <button class="btn btn-sm btn-outline-warning">
+                                    <i class="fas fa-tag"></i> Apply Discount
+                                </button>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="7" class="text-center text-muted">No items expiring in the next 30 days</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h5 class="mb-0">Expiry Timeline</h5>
+        </div>
+        <div class="card-body">
+            <div class="row mb-3">
+                <div class="col-md-4">
+                    <div class="card border-danger">
+                        <div class="card-body text-center">
+                            <h6 class="text-danger">Critical (≤7 days)</h6>
+                            <h4>{{ expiry_timeline.critical|length|default:0 }}</h4>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card border-warning">
+                        <div class="card-body text-center">
+                            <h6 class="text-warning">Warning (8-14 days)</h6>
+                            <h4>{{ expiry_timeline.warning|length|default:0 }}</h4>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card border-info">
+                        <div class="card-body text-center">
+                            <h6 class="text-info">Notice (15-30 days)</h6>
+                            <h4>{{ expiry_timeline.notice|length|default:0 }}</h4>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="alert alert-info">
+                <i class="fas fa-info-circle me-2"></i>
+                <strong>Total Expiring Value:</strong> GH₵ {{ expiring_value|floatformat:2 }} | 
+                <strong>Expired Value:</strong> GH₵ {{ expired_value|floatformat:2 }}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

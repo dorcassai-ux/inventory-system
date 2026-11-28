@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ warehouse.name }} - Admin - Warehouses{% endblock %}
+{% block role_name %}admin{% endblock %}
+{% block role_display %}Administrator{% endblock %}
+{% block sidebar_title %}System Admin{% endblock %}
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-warehouse me-2"></i>{{ warehouse.name }}</h2>
+        <div>
+            <a href="{% url 'mm_admin_warehouse_edit' warehouse.pk %}" class="btn btn-primary"><i class="fas fa-edit me-2"></i>Edit</a>
+            <a href="{% url 'mm_admin_location_add' %}?warehouse={{ warehouse.pk }}" class="btn btn-success"><i class="fas fa-plus me-2"></i>Add location (shelf)</a>
+            <a href="{% url 'mm_admin_location_list' %}" class="btn btn-outline-secondary">Back to list</a>
+        </div>
+    </div>
+    <div class="card mb-4">
+        <div class="card-header">Details</div>
+        <div class="card-body">
+            <table class="table table-sm table-borderless mb-0">
+                <tr><td class="text-muted">Code</td><td><code>{{ warehouse.code }}</code></td></tr>
+                <tr><td class="text-muted">Active</td><td>{% if warehouse.is_active %}Yes{% else %}No{% endif %}</td></tr>
+                {% if warehouse.description %}
+                <tr><td class="text-muted">Description</td><td>{{ warehouse.description }}</td></tr>
+                {% endif %}
+            </table>
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-header">Locations (shelves, refrigerators, etc.) in this warehouse</div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-sm table-hover">
+                    <thead>
+                        <tr>
+                            <th>Code</th>
+                            <th>Name</th>
+                            <th>Type</th>
+                            <th>Storage location</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for loc in child_locations %}
+                        <tr>
+                            <td><code>{{ loc.location_code }}</code></td>
+                            <td>{{ loc.name }}</td>
+                            <td><span class="badge bg-secondary">{{ loc.get_location_type_display }}</span></td>
+                            <td>{{ loc.parent_location.name|default:"—" }}</td>
+                            <td>
+                                <a href="{% url 'mm_admin_location_view' loc.pk %}" class="btn btn-sm btn-outline-secondary">View</a>
+                                <a href="{% url 'mm_admin_location_edit' loc.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="5" class="text-center text-muted">No locations yet. <a href="{% url 'mm_admin_location_add' %}?warehouse={{ warehouse.pk }}">Add a location (shelf, refrigerator, etc.)</a></td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

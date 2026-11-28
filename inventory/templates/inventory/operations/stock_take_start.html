@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% block title %}Start stock take{% endblock %}
+{% block role_name %}{% if request.user.userprofile.is_manager %}manager{% else %}stock{% endif %}{% endblock %}
+{% block sidebar_menu %}{% include 'core/includes/sidebar_manager_or_stock.html' %}{% endblock %}
+{% block content %}
+<div class="container-fluid py-4 col-lg-8">
+    <h2 class="mb-2">Start stock take</h2>
+    <div class="alert alert-info">
+        <strong>What is a stock take?</strong> You physically count items on the shelf and compare to what the system thinks you have.
+        When you <strong>Complete</strong>, any difference is posted as an adjustment so system stock matches reality.
+    </div>
+    <ol class="mb-4 text-muted">
+        <li>Choose which products to count (start with “Products with stock” for a quick count).</li>
+        <li>Walk the shop and enter the <strong>counted quantity</strong> for each product (in pieces / base units).</li>
+        <li>Save as you go, then click <strong>Complete stock take</strong> to fix variances.</li>
+    </ol>
+    <form method="post" class="card card-body">{% csrf_token %}
+        <div class="mb-3">
+            <label class="form-label">What to count</label>
+            <select name="scope" id="scopeSelect" class="form-select">
+                <option value="in_stock" selected>Products with stock on hand (recommended)</option>
+                <option value="all">All active products</option>
+                <option value="category">One category only</option>
+            </select>
+        </div>
+        <div class="mb-3 d-none" id="categoryWrap">
+            <label class="form-label">Category</label>
+            <select name="category_id" class="form-select">
+                <option value="">— Select —</option>
+                {% for c in categories %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Notes (optional)</label>
+            <input type="text" name="notes" class="form-control" placeholder="e.g. Monthly count — May 2026">
+        </div>
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary">Start counting</button>
+            <a href="{% if request.user.userprofile.is_manager %}{% url 'mm_stock_take_list' %}{% else %}{% url 'stock_take_list' %}{% endif %}" class="btn btn-outline-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+<script>
+document.getElementById('scopeSelect').addEventListener('change', function() {
+    document.getElementById('categoryWrap').classList.toggle('d-none', this.value !== 'category');
+});
+</script>
+{% endblock %}

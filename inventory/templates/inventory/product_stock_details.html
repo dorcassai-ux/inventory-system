@@ -1,0 +1,192 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load mathfilters %}
+
+{% block title %}Stock Details - {{ product.name }} - Inventory Management System{% endblock %}
+
+{% block role_name %}stock{% endblock %}
+{% block role_display %}Stock Keeper{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #e65100;
+    --role-accent: #c8e6c9;
+    --role-primary-rgb: 230, 81, 0;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Stock Keeper{% endblock %}
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_stock.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="mb-1"><i class="fas fa-chart-line me-2"></i>{{ product.name }}</h2>
+            <p class="text-muted mb-0">Total received, sold, and remaining</p>
+        </div>
+        <a href="{% url 'inventory_management' %}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Back to Inventory
+        </a>
+    </div>
+
+    <!-- Summary cards: Received, Sold, Remaining -->
+    <div class="row g-4 mb-4">
+        <div class="col-md-4">
+            <div class="card border-success">
+                <div class="card-body text-center">
+                    <h6 class="text-uppercase text-muted mb-2">Total Received</h6>
+                    <div class="h4 text-success mb-1">{{ total_received_bulk|floatformat:2 }} {{ product.get_bulk_unit_display }}</div>
+                    <div class="small text-muted">{{ total_received_retail|floatformat:0 }} {{ product.get_retail_unit_display }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-primary">
+                <div class="card-body text-center">
+                    <h6 class="text-uppercase text-muted mb-2">Total Sold / Out</h6>
+                    <div class="h4 text-primary mb-1">{{ total_sold_bulk|floatformat:2 }} {{ product.get_bulk_unit_display }}</div>
+                    <div class="small text-muted">{{ total_sold_retail|floatformat:0 }} {{ product.get_retail_unit_display }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-info">
+                <div class="card-body text-center">
+                    <h6 class="text-uppercase text-muted mb-2">Remaining (Current Stock)</h6>
+                    <div class="h4 text-info mb-1">{{ remaining_bulk|floatformat:2 }} {{ product.get_bulk_unit_display }}</div>
+                    <div class="small text-muted">{{ remaining_retail|floatformat:0 }} {{ product.get_retail_unit_display }}</div>
+                    <hr class="my-2">
+                    <div class="small"><strong>Inventory value:</strong> GH₵ {{ inventory_value|floatformat:2 }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Product info -->
+    <div class="card mb-4">
+        <div class="card-header bg-light">
+            <h5 class="mb-0">Product info</h5>
+        </div>
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-3"><strong>SKU</strong></div>
+                <div class="col-md-9">{{ product.sku|default:"—" }}</div>
+                <div class="col-md-3"><strong>Category</strong></div>
+                <div class="col-md-9">{{ product.category.name }}</div>
+                <div class="col-md-3"><strong>Supplier</strong></div>
+                <div class="col-md-9">{{ product.supplier.name|default:"—" }}</div>
+                <div class="col-md-3"><strong>Cost price (per {{ product.get_bulk_unit_display }})</strong></div>
+                <div class="col-md-9">GH₵ {{ product.cost_price|floatformat:2 }}</div>
+                <div class="col-md-3"><strong>Conversion</strong></div>
+                <div class="col-md-9">1 {{ product.get_bulk_unit_display }} = {{ product.conversion_factor }} {{ product.get_retail_unit_display }}</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Movements table with filters and pagination -->
+    <div class="card">
+        <div class="card-header bg-light d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <h5 class="mb-0">Stock movements</h5>
+            <a href="{% url 'product_detail' product.id %}" class="btn btn-sm btn-outline-primary">Full product details</a>
+        </div>
+        <div class="card-body">
+            <form method="get" class="row g-2 mb-3">
+                <div class="col-auto">
+                    <label class="visually-hidden" for="id_type">Type</label>
+                    <select name="type" id="id_type" class="form-select form-select-sm">
+                        <option value="">All types</option>
+                        <option value="purchase" {% if movement_type_filter == 'purchase' %}selected{% endif %}>Purchase</option>
+                        <option value="return" {% if movement_type_filter == 'return' %}selected{% endif %}>Return</option>
+                        <option value="sale_wholesale" {% if movement_type_filter == 'sale_wholesale' %}selected{% endif %}>Sale (Wholesale)</option>
+                        <option value="sale_retail_piece" {% if movement_type_filter == 'sale_retail_piece' %}selected{% endif %}>Sale (Retail piece)</option>
+                        <option value="sale_retail_box" {% if movement_type_filter == 'sale_retail_box' %}selected{% endif %}>Sale (Retail box)</option>
+                        <option value="damage" {% if movement_type_filter == 'damage' %}selected{% endif %}>Damage</option>
+                        <option value="adjustment" {% if movement_type_filter == 'adjustment' %}selected{% endif %}>Adjustment</option>
+                    </select>
+                </div>
+                <div class="col-auto">
+                    <label class="visually-hidden" for="id_date_from">From date</label>
+                    <input type="date" name="date_from" id="id_date_from" class="form-control form-control-sm" value="{{ date_from }}" placeholder="From">
+                </div>
+                <div class="col-auto">
+                    <label class="visually-hidden" for="id_date_to">To date</label>
+                    <input type="date" name="date_to" id="id_date_to" class="form-control form-control-sm" value="{{ date_to }}" placeholder="To">
+                </div>
+                <div class="col-auto">
+                    <label class="visually-hidden" for="id_search">Search reference</label>
+                    <input type="text" name="search" id="id_search" class="form-control form-control-sm" value="{{ search_ref }}" placeholder="Reference / notes">
+                </div>
+                <div class="col-auto">
+                    <button type="submit" class="btn btn-sm btn-primary"><i class="fas fa-filter me-1"></i>Filter</button>
+                    <a href="{% url 'product_stock_details' product.id %}" class="btn btn-sm btn-outline-secondary">Clear</a>
+                </div>
+            </form>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Date</th>
+                            <th>Type</th>
+                            <th>Quantity</th>
+                            <th>Unit</th>
+                            <th>Reference</th>
+                            <th>By</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for m in movements %}
+                        <tr>
+                            <td>{{ m.created_at|date:"Y-m-d H:i" }}</td>
+                            <td>
+                                <span class="badge {% if m.movement_type == 'purchase' or m.movement_type == 'return' %}bg-success{% elif m.movement_type == 'sale_wholesale' or m.movement_type == 'sale_retail_piece' or m.movement_type == 'sale_retail_box' or m.movement_type == 'damage' %}bg-primary{% else %}bg-secondary{% endif %}">
+                                    {{ m.get_movement_type_display }}
+                                </span>
+                            </td>
+                            <td>{{ m.quantity|floatformat:2 }}</td>
+                            <td>{{ m.get_unit_type_display }}</td>
+                            <td>{{ m.reference_type|default:"—" }} {{ m.reference_id|default:"" }}</td>
+                            <td>{{ m.created_by.get_full_name|default:m.created_by.username }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-3">No movements found</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if page_obj.paginator.num_pages > 1 %}
+            <nav class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3" aria-label="Movements pagination">
+                <div class="text-muted small">
+                    Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }} ({{ page_obj.paginator.count }} total)
+                </div>
+                <ul class="pagination pagination-sm mb-0">
+                    {% if page_obj.has_previous %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page=1{% if movement_type_filter %}&type={{ movement_type_filter }}{% endif %}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}{% if search_ref %}&search={{ search_ref|urlencode }}{% endif %}">First</a>
+                    </li>
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if movement_type_filter %}&type={{ movement_type_filter }}{% endif %}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}{% if search_ref %}&search={{ search_ref|urlencode }}{% endif %}">Prev</a>
+                    </li>
+                    {% endif %}
+                    <li class="page-item disabled"><span class="page-link">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span></li>
+                    {% if page_obj.has_next %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if movement_type_filter %}&type={{ movement_type_filter }}{% endif %}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}{% if search_ref %}&search={{ search_ref|urlencode }}{% endif %}">Next</a>
+                    </li>
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}{% if movement_type_filter %}&type={{ movement_type_filter }}{% endif %}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}{% if search_ref %}&search={{ search_ref|urlencode }}{% endif %}">Last</a>
+                    </li>
+                    {% endif %}
+                </ul>
+            </nav>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,274 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Close Cash Drawer - Inventory Management System{% endblock %}
+
+{% block role_name %}sales{% endblock %}
+{% block role_display %}Salesperson{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #0277bd;
+    --role-accent: #ff7043;
+    --role-primary-rgb: 2, 119, 189;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Salesperson{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_sales.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-lock me-2"></i>Close Cash Drawer</h2>
+        <a href="{% url 'drawer_status' %}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Back
+        </a>
+    </div>
+
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header bg-warning text-white">
+                    <h5 class="mb-0">Drawer Reconciliation</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row mb-4">
+                        <div class="col-md-4">
+                            <div class="alert alert-info">
+                                <strong>Opening Float:</strong><br>
+                                <h4 class="mb-0">GH₵ {{ drawer.opening_float|floatformat:2 }}</h4>
+                                <small class="text-muted">Starting cash</small>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="alert alert-warning">
+                                <strong>Expected Balance:</strong><br>
+                                <h4 class="mb-0">GH₵ {{ drawer.expected_balance|floatformat:2 }}</h4>
+                                <small class="text-muted">From transactions</small>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="alert alert-light border">
+                                <strong>Calculation:</strong><br>
+                                <small class="text-muted">
+                                    Opening Float + Cash Sales - Refunds - Drops - Paid Outs
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="alert alert-secondary mb-3">
+                        <strong>Expected Balance Breakdown:</strong>
+                        <table class="table table-sm table-borderless mb-0 mt-2">
+                            <tr>
+                                <td>Opening Float:</td>
+                                <td class="text-end">GH₵ {{ drawer.opening_float|floatformat:2 }}</td>
+                            </tr>
+                            <tr>
+                                <td>+ Cash Sales:</td>
+                                <td class="text-end">GH₵ {{ drawer.total_cash_sales|floatformat:2 }}</td>
+                            </tr>
+                            <tr>
+                                <td>- Cash Refunds:</td>
+                                <td class="text-end">GH₵ {{ drawer.total_cash_refunds|floatformat:2 }}</td>
+                            </tr>
+                            <tr>
+                                <td>- Cash Drops:</td>
+                                <td class="text-end">GH₵ {{ drawer.total_cash_drops|floatformat:2 }}</td>
+                            </tr>
+                            <tr>
+                                <td>- Paid Outs:</td>
+                                <td class="text-end">GH₵ {{ drawer.total_paid_outs|floatformat:2 }}</td>
+                            </tr>
+                            <tr class="border-top">
+                                <td><strong>= Expected Balance:</strong></td>
+                                <td class="text-end"><strong>GH₵ {{ drawer.expected_balance|floatformat:2 }}</strong></td>
+                            </tr>
+                        </table>
+                    </div>
+
+                    <form method="post">
+                        {% csrf_token %}
+                        {% if form.non_field_errors %}
+                            <div class="alert alert-danger">
+                                {{ form.non_field_errors }}
+                            </div>
+                        {% endif %}
+                        <div class="mb-3">
+                            <label for="{{ form.counted_balance.id_for_label }}" class="form-label">
+                                <strong>Counted Balance (GH₵)</strong> <span class="text-danger">*</span>
+                            </label>
+                            {{ form.counted_balance }}
+                            {% if form.counted_balance.errors %}
+                                <div class="text-danger small">{{ form.counted_balance.errors }}</div>
+                            {% endif %}
+                            <small class="form-text text-muted">Enter the actual cash count from the drawer</small>
+                        </div>
+                        <!-- Store expected balance in data attribute for JavaScript -->
+                        <div id="drawer-data" data-expected-balance="{{ drawer.expected_balance|floatformat:2 }}" style="display: none;"></div>
+
+                        <div class="mb-3">
+                            <label for="{{ form.discrepancy_explanation.id_for_label }}" class="form-label">
+                                Discrepancy Explanation <span class="text-danger">*</span> (if discrepancy > GH₵5.00)
+                            </label>
+                            {{ form.discrepancy_explanation }}
+                            {% if form.discrepancy_explanation.errors %}
+                                <div class="text-danger small">{{ form.discrepancy_explanation.errors }}</div>
+                            {% endif %}
+                            <small class="form-text text-muted">Required if there is a discrepancy above GH₵5.00</small>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="{{ form.closing_notes.id_for_label }}" class="form-label">
+                                Closing Notes
+                            </label>
+                            {{ form.closing_notes }}
+                            {% if form.closing_notes.errors %}
+                                <div class="text-danger small">{{ form.closing_notes.errors }}</div>
+                            {% endif %}
+                        </div>
+
+                        <div id="discrepancyAlert" class="alert" style="display: none;">
+                            <strong>Discrepancy:</strong> <span id="discrepancyAmount"></span>
+                            <div id="discrepancyWarning" style="display: none;" class="mt-2">
+                                <div class="alert alert-warning mb-0">
+                                    <i class="fas fa-exclamation-triangle me-2"></i>
+                                    <strong>Warning:</strong> 
+                                    <span id="discrepancyWarningText"></span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        {% if requires_manager_approval %}
+                        <div class="alert alert-danger">
+                            <i class="fas fa-lock me-2"></i>
+                            <strong>Manager Approval Required:</strong> 
+                            This drawer has a large discrepancy (GH₵{{ drawer.discrepancy|floatformat:2 }}). 
+                            Only managers can close drawers with discrepancies above GH₵20.00.
+                        </div>
+                        {% endif %}
+
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-danger btn-lg">
+                                <i class="fas fa-lock me-2"></i>Close Drawer
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0">Session Summary</h5>
+                </div>
+                <div class="card-body">
+                    <table class="table table-sm">
+                        <tr>
+                            <td>Cash Sales:</td>
+                            <td class="text-end"><strong>GH₵ {{ drawer.total_cash_sales|floatformat:2 }}</strong></td>
+                        </tr>
+                        <tr>
+                            <td>Cash Refunds:</td>
+                            <td class="text-end"><strong>GH₵ {{ drawer.total_cash_refunds|floatformat:2 }}</strong></td>
+                        </tr>
+                        <tr>
+                            <td>Cash Drops:</td>
+                            <td class="text-end"><strong>GH₵ {{ drawer.total_cash_drops|floatformat:2 }}</strong></td>
+                        </tr>
+                        <tr>
+                            <td>Paid Outs:</td>
+                            <td class="text-end"><strong>GH₵ {{ drawer.total_paid_outs|floatformat:2 }}</strong></td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function() {
+    const countedBalanceField = document.getElementById('{{ form.counted_balance.id_for_label }}');
+    const drawerData = document.getElementById('drawer-data');
+    
+    if (!countedBalanceField || !drawerData) return;
+    
+    const expectedBalance = parseFloat(drawerData.getAttribute('data-expected-balance')) || 0;
+    const discrepancyExplanationField = document.getElementById('{{ form.discrepancy_explanation.id_for_label }}');
+    const discrepancyWarning = document.getElementById('discrepancyWarning');
+    const discrepancyWarningText = document.getElementById('discrepancyWarningText');
+    const explanationRequired = document.getElementById('explanationRequired');
+    
+    countedBalanceField.addEventListener('input', function() {
+        const counted = parseFloat(this.value) || 0;
+        const discrepancy = counted - expectedBalance;
+        
+        const alert = document.getElementById('discrepancyAlert');
+        const amount = document.getElementById('discrepancyAmount');
+        
+        if (!alert || !amount) return;
+        
+        if (Math.abs(discrepancy) > 0.01) {
+            alert.style.display = 'block';
+            if (discrepancy > 0) {
+                alert.className = 'alert alert-success';
+                amount.textContent = 'Over: GH₵ ' + Math.abs(discrepancy).toFixed(2);
+            } else {
+                alert.className = 'alert alert-danger';
+                amount.textContent = 'Short: GH₵ ' + Math.abs(discrepancy).toFixed(2);
+            }
+            
+            // Show warnings based on discrepancy amount
+            if (discrepancyWarning && discrepancyWarningText) {
+                if (Math.abs(discrepancy) > 20.00) {
+                    discrepancyWarning.style.display = 'block';
+                    discrepancyWarningText.textContent = 'Large discrepancy detected! Manager approval required to close drawer.';
+                    if (discrepancyExplanationField) {
+                        discrepancyExplanationField.required = true;
+                    }
+                    if (explanationRequired) {
+                        explanationRequired.style.display = 'inline';
+                    }
+                } else if (Math.abs(discrepancy) > 5.00) {
+                    discrepancyWarning.style.display = 'block';
+                    discrepancyWarningText.textContent = 'Discrepancy explanation is required.';
+                    if (discrepancyExplanationField) {
+                        discrepancyExplanationField.required = true;
+                    }
+                    if (explanationRequired) {
+                        explanationRequired.style.display = 'inline';
+                    }
+                } else {
+                    discrepancyWarning.style.display = 'none';
+                    if (discrepancyExplanationField) {
+                        discrepancyExplanationField.required = false;
+                    }
+                    if (explanationRequired) {
+                        explanationRequired.style.display = 'none';
+                    }
+                }
+            }
+        } else {
+            alert.style.display = 'none';
+            if (discrepancyWarning) {
+                discrepancyWarning.style.display = 'none';
+            }
+            if (discrepancyExplanationField) {
+                discrepancyExplanationField.required = false;
+            }
+            if (explanationRequired) {
+                explanationRequired.style.display = 'none';
+            }
+        }
+    });
+})();
+</script>
+{% endblock %}

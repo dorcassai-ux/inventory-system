@@ -1,0 +1,124 @@
+{% with u=request.resolver_match.url_name|default:'' %}
+<style>
+.sidebar-menu .mgr-nav-toggle {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    padding: 15px 20px;
+    color: rgba(255,255,255,0.85);
+    text-decoration: none;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    text-align: left;
+    font-size: inherit;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+    transition: background 0.2s, color 0.2s;
+}
+.sidebar-menu .mgr-nav-toggle:hover { background: rgba(255,255,255,0.08); color: #fff; }
+.sidebar-menu .mgr-nav-toggle.open,
+.sidebar-menu .mgr-nav-toggle.active-open { background: rgba(255,255,255,0.12); color: #fff; }
+.sidebar-menu .mgr-nav-toggle i.fa-chevron-down { transition: transform 0.2s; font-size: 0.7rem; opacity: 0.8; }
+.sidebar-menu .mgr-nav-toggle.open i.fa-chevron-down { transform: rotate(-90deg); }
+.sidebar-menu .mgr-sub { list-style: none; margin: 0; padding: 0; background: rgba(0,0,0,0.2); }
+.sidebar-menu .mgr-sub a {
+    display: flex;
+    align-items: center;
+    padding: 10px 20px 10px 36px;
+    color: rgba(255,255,255,0.75);
+    text-decoration: none;
+    font-size: 0.92rem;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+}
+.sidebar-menu .mgr-sub a:hover { background: rgba(255,255,255,0.06); color: #fff; }
+.sidebar-menu .mgr-sub a.active { background: rgba(255,255,255,0.1); color: #fff; border-left: 3px solid var(--role-accent, #4dd0e1); }
+</style>
+
+<li>
+    <a href="{% url 'manager_module_home' %}" class="{% if u == 'manager_module_home' %}active{% endif %}"><i class="fas fa-home"></i><span>Dashboard</span></a>
+</li>
+
+<li>
+    <button type="button" class="mgr-nav-toggle {% if u == 'mm_sales_report' or u == 'mm_sales_analysis' or u == 'mm_sales_records' or u == 'mm_sales' or u == 'mm_revenue_list' or u == 'mm_reports_builder' or u == 'mm_returns' or u == 'mm_cash_monitoring' or u == 'mm_cash_monitoring_drawer_detail' or u == 'mm_end_of_day' %}active-open open{% endif %}" data-bs-toggle="collapse" data-bs-target="#mgrSubSales" aria-expanded="{% if u == 'mm_sales_report' or u == 'mm_sales_analysis' or u == 'mm_sales_records' or u == 'mm_sales' or u == 'mm_revenue_list' or u == 'mm_reports_builder' or u == 'mm_returns' or u == 'mm_cash_monitoring' or u == 'mm_cash_monitoring_drawer_detail' or u == 'mm_end_of_day' %}true{% else %}false{% endif %}">
+        <i class="fas fa-cash-register"></i><span class="ms-2 flex-grow-1">Sales</span><i class="fas fa-chevron-down"></i>
+    </button>
+    <ul class="collapse mgr-sub list-unstyled {% if u == 'mm_sales_report' or u == 'mm_sales_analysis' or u == 'mm_sales_records' or u == 'mm_sales' or u == 'mm_revenue_list' or u == 'mm_reports_builder' or u == 'mm_returns' or u == 'mm_cash_monitoring' or u == 'mm_cash_monitoring_drawer_detail' or u == 'mm_end_of_day' %}show{% endif %}" id="mgrSubSales" data-bs-parent=".sidebar-menu">
+        <li><a href="{% url 'mm_sales_report' %}" class="{% if u == 'mm_sales_report' or u == 'mm_sales_analysis' or u == 'mm_sales_records' or u == 'mm_sales' or u == 'mm_revenue_list' or u == 'mm_reports_builder' %}active{% endif %}">Sales report</a></li>
+        <li><a href="{% url 'mm_end_of_day' %}" class="{% if u == 'mm_end_of_day' %}active{% endif %}">End of day</a></li>
+        <li><a href="{% url 'mm_returns' %}" class="{% if u == 'mm_returns' %}active{% endif %}">Returns</a></li>
+        <li><a href="{% url 'mm_cash_monitoring' %}" class="{% if u == 'mm_cash_monitoring' or u == 'mm_cash_monitoring_drawer_detail' %}active{% endif %}">Cash monitoring</a></li>
+    </ul>
+</li>
+
+<li>
+    <button type="button" class="mgr-nav-toggle {% if u == 'mm_product_list' or u == 'mm_product_create' or u == 'mm_product_edit' or u == 'mm_suppliers' or u == 'mm_supplier_archive' or u == 'mm_supplier_restore' or u == 'mm_supplier_delete' or u == 'mm_inventory_management' or u == 'mm_direct_stock_receiving' or u == 'mm_restock' or u == 'mm_low_stock' or u == 'mm_reorder_report' or u == 'mm_stock_adjustment_list' or u == 'mm_stock_adjustment_create' %}active-open open{% endif %}" data-bs-toggle="collapse" data-bs-target="#mgrSubInv" aria-expanded="{% if u == 'mm_product_list' or u == 'mm_product_create' or u == 'mm_product_edit' or u == 'mm_suppliers' or u == 'mm_supplier_archive' or u == 'mm_supplier_restore' or u == 'mm_supplier_delete' or u == 'mm_inventory_management' or u == 'mm_direct_stock_receiving' or u == 'mm_restock' or u == 'mm_low_stock' or u == 'mm_reorder_report' or u == 'mm_stock_adjustment_list' or u == 'mm_stock_adjustment_create' %}true{% else %}false{% endif %}">
+        <i class="fas fa-boxes"></i><span class="ms-2 flex-grow-1">Inventory</span><i class="fas fa-chevron-down"></i>
+    </button>
+    <ul class="collapse mgr-sub list-unstyled {% if u == 'mm_product_list' or u == 'mm_product_create' or u == 'mm_product_edit' or u == 'mm_suppliers' or u == 'mm_supplier_archive' or u == 'mm_supplier_restore' or u == 'mm_supplier_delete' or u == 'mm_inventory_management' or u == 'mm_direct_stock_receiving' or u == 'mm_restock' or u == 'mm_low_stock' or u == 'mm_reorder_report' or u == 'mm_stock_adjustment_list' or u == 'mm_stock_adjustment_create' %}show{% endif %}" id="mgrSubInv" data-bs-parent=".sidebar-menu">
+        <li><a href="{% url 'mm_product_list' %}" class="{% if u == 'mm_product_list' or u == 'mm_product_create' or u == 'mm_product_edit' %}active{% endif %}">Products</a></li>
+        <li><a href="{% url 'mm_suppliers' %}" class="{% if u == 'mm_suppliers' or u == 'mm_supplier_archive' or u == 'mm_supplier_restore' or u == 'mm_supplier_delete' %}active{% endif %}">Suppliers</a></li>
+        <li><a href="{% url 'mm_inventory_management' %}" class="{% if u == 'mm_inventory_management' %}active{% endif %}">Stock levels</a></li>
+        <li><a href="{% url 'mm_direct_stock_receiving' %}" class="{% if u == 'mm_direct_stock_receiving' %}active{% endif %}">Receive stock</a></li>
+        <li><a href="{% url 'mm_restock' %}" class="{% if u == 'mm_restock' or u == 'mm_low_stock' or u == 'mm_reorder_report' %}active{% endif %}">Restock</a></li>
+        <li><a href="{% url 'mm_stock_adjustment_list' %}" class="{% if u == 'mm_stock_adjustment_list' or u == 'mm_stock_adjustment_create' %}active{% endif %}">Adjustments</a></li>
+    </ul>
+</li>
+
+<li>
+    <button type="button" class="mgr-nav-toggle {% if u == 'mm_expense_list' or u == 'mm_expense_add' or u == 'mm_pl_statement' or u == 'mm_tax_management' or u == 'mm_vat_returns' or u == 'mm_vat_return_generate' %}active-open open{% endif %}" data-bs-toggle="collapse" data-bs-target="#mgrSubFin" aria-expanded="{% if u == 'mm_expense_list' or u == 'mm_expense_add' or u == 'mm_pl_statement' or u == 'mm_tax_management' or u == 'mm_vat_returns' or u == 'mm_vat_return_generate' %}true{% else %}false{% endif %}">
+        <i class="fas fa-chart-line"></i><span class="ms-2 flex-grow-1">Money</span><i class="fas fa-chevron-down"></i>
+    </button>
+    <ul class="collapse mgr-sub list-unstyled {% if u == 'mm_expense_list' or u == 'mm_expense_add' or u == 'mm_pl_statement' or u == 'mm_tax_management' or u == 'mm_vat_returns' or u == 'mm_vat_return_generate' %}show{% endif %}" id="mgrSubFin" data-bs-parent=".sidebar-menu">
+        <li><a href="{% url 'mm_expense_list' %}" class="{% if u == 'mm_expense_list' or u == 'mm_expense_add' %}active{% endif %}">Expenses</a></li>
+        <li><a href="{% url 'mm_pl_statement' %}" class="{% if u == 'mm_pl_statement' %}active{% endif %}">Profit and loss</a></li>
+        <li><a href="{% url 'mm_tax_management' %}" class="{% if u == 'mm_tax_management' %}active{% endif %}">Tax setup</a></li>
+        {% if business_vat_registered %}
+        <li><a href="{% url 'mm_vat_returns' %}" class="{% if u == 'mm_vat_returns' or u == 'mm_vat_return_generate' %}active{% endif %}">VAT returns</a></li>
+        {% endif %}
+    </ul>
+</li>
+
+<li>
+    <button type="button" class="mgr-nav-toggle {% if u == 'mm_user_management' or u == 'mm_create_user' or u == 'mm_view_user_profile' or u == 'mm_edit_user' or u == 'mm_database_backup' or u == 'mm_system_settings' or u == 'mm_audit_logs' or u == 'mm_export_audit_logs' or u == 'mm_network_config' %}active-open open{% endif %}" data-bs-toggle="collapse" data-bs-target="#mgrSubSys" aria-expanded="{% if u == 'mm_user_management' or u == 'mm_create_user' or u == 'mm_view_user_profile' or u == 'mm_edit_user' or u == 'mm_database_backup' or u == 'mm_system_settings' or u == 'mm_audit_logs' or u == 'mm_export_audit_logs' or u == 'mm_network_config' %}true{% else %}false{% endif %}">
+        <i class="fas fa-server"></i><span class="ms-2 flex-grow-1">System</span><i class="fas fa-chevron-down"></i>
+    </button>
+    <ul class="collapse mgr-sub list-unstyled {% if u == 'mm_user_management' or u == 'mm_create_user' or u == 'mm_view_user_profile' or u == 'mm_edit_user' or u == 'mm_database_backup' or u == 'mm_system_settings' or u == 'mm_audit_logs' or u == 'mm_export_audit_logs' or u == 'mm_network_config' %}show{% endif %}" id="mgrSubSys" data-bs-parent=".sidebar-menu">
+        <li><a href="{% url 'mm_user_management' %}" class="{% if u == 'mm_user_management' or u == 'mm_create_user' or u == 'mm_view_user_profile' or u == 'mm_edit_user' %}active{% endif %}">Users</a></li>
+        <li><a href="{% url 'mm_system_settings' %}" class="{% if u == 'mm_system_settings' %}active{% endif %}">Settings</a></li>
+        <li><a href="{% url 'mm_database_backup' %}" class="{% if u == 'mm_database_backup' %}active{% endif %}">Backup</a></li>
+        <li><a href="{% url 'mm_audit_logs' %}" class="{% if u == 'mm_audit_logs' or u == 'mm_export_audit_logs' %}active{% endif %}">Audit logs</a></li>
+        <li><a href="{% url 'mm_network_config' %}" class="{% if u == 'mm_network_config' %}active{% endif %}">Network</a></li>
+    </ul>
+</li>
+
+<li>
+    <button type="button" class="mgr-nav-toggle {% if u == 'mm_admin_category_list' or u == 'mm_admin_category_add' or u == 'mm_admin_category_edit' or u == 'mm_admin_category_delete' or u == 'mm_admin_attributes_list' or u == 'mm_admin_attribute_add_standalone' or u == 'mm_admin_attribute_edit_standalone' or u == 'mm_admin_price_list_list' or u == 'mm_admin_customer_group_list' or u == 'mm_admin_unit_list' or u == 'mm_admin_location_list' %}active-open open{% endif %}" data-bs-toggle="collapse" data-bs-target="#mgrSubCatalog" aria-expanded="{% if u == 'mm_admin_category_list' or u == 'mm_admin_category_add' or u == 'mm_admin_category_edit' or u == 'mm_admin_category_delete' or u == 'mm_admin_attributes_list' or u == 'mm_admin_attribute_add_standalone' or u == 'mm_admin_attribute_edit_standalone' or u == 'mm_admin_price_list_list' or u == 'mm_admin_customer_group_list' or u == 'mm_admin_unit_list' or u == 'mm_admin_location_list' %}true{% else %}false{% endif %}">
+        <i class="fas fa-tags"></i><span class="ms-2 flex-grow-1">Catalog</span><i class="fas fa-chevron-down"></i>
+    </button>
+    <ul class="collapse mgr-sub list-unstyled {% if u == 'mm_admin_category_list' or u == 'mm_admin_category_add' or u == 'mm_admin_category_edit' or u == 'mm_admin_category_delete' or u == 'mm_admin_attributes_list' or u == 'mm_admin_attribute_add_standalone' or u == 'mm_admin_attribute_edit_standalone' or u == 'mm_admin_price_list_list' or u == 'mm_admin_customer_group_list' or u == 'mm_admin_unit_list' or u == 'mm_admin_location_list' %}show{% endif %}" id="mgrSubCatalog" data-bs-parent=".sidebar-menu">
+        <li><a href="{% url 'mm_admin_category_list' %}" class="{% if u == 'mm_admin_category_list' or u == 'mm_admin_category_add' or u == 'mm_admin_category_edit' or u == 'mm_admin_category_delete' %}active{% endif %}">Categories</a></li>
+        <li><a href="{% url 'mm_admin_attributes_list' %}" class="{% if u == 'mm_admin_attributes_list' or u == 'mm_admin_attribute_add_standalone' or u == 'mm_admin_attribute_edit_standalone' %}active{% endif %}">Attributes</a></li>
+        <li><a href="{% url 'mm_admin_price_list_list' %}" class="{% if u == 'mm_admin_price_list_list' or u == 'mm_admin_price_list_add' or u == 'mm_admin_price_list_edit' or u == 'mm_admin_price_list_view' %}active{% endif %}">Price lists</a></li>
+        <li><a href="{% url 'mm_admin_customer_group_list' %}" class="{% if u == 'mm_admin_customer_group_list' or u == 'mm_admin_customer_group_add' or u == 'mm_admin_customer_group_edit' or u == 'mm_admin_customer_group_view' %}active{% endif %}">Customer groups</a></li>
+        <li><a href="{% url 'mm_admin_unit_list' %}" class="{% if u == 'mm_admin_unit_list' or u == 'mm_admin_unit_add' or u == 'mm_admin_unit_edit' %}active{% endif %}">Units</a></li>
+        <li><a href="{% url 'mm_admin_location_list' %}" class="{% if u == 'mm_admin_location_list' or u == 'mm_admin_location_add' or u == 'mm_admin_location_edit' or u == 'mm_admin_location_view' %}active{% endif %}">Locations</a></li>
+    </ul>
+</li>
+
+<li>
+    <a href="{% url 'pos' %}" target="_blank" rel="noopener"><i class="fas fa-external-link-alt"></i><span>Open POS</span></a>
+</li>
+{% endwith %}
+
+<script>
+(function () {
+  document.querySelectorAll('.sidebar-menu .mgr-nav-toggle').forEach(function (btn) {
+    var t = btn.getAttribute('data-bs-target');
+    if (!t) return;
+    var el = document.querySelector(t);
+    if (!el) return;
+    el.addEventListener('show.bs.collapse', function () { btn.classList.add('open'); });
+    el.addEventListener('hide.bs.collapse', function () { btn.classList.remove('open'); });
+  });
+})();
+</script>

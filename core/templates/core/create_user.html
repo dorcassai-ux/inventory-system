@@ -1,0 +1,159 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Create User - Administrator - Inventory Management System{% endblock %}
+
+{% block role_name %}admin{% endblock %}
+{% block role_display %}Administrator{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #1a237e;
+    --role-accent: #ffd700;
+    --role-primary-rgb: 26, 35, 126;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}System Admin{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-md-8 offset-md-2">
+            <div class="dashboard-card">
+                <div class="dashboard-card-header">
+                    <h5 class="dashboard-card-title mb-0">
+                        <i class="fas fa-user-plus me-2"></i>Create New User
+                    </h5>
+                    <a href="{% url users_list_url %}" class="btn btn-sm btn-secondary">
+                        <i class="fas fa-arrow-left me-1"></i>Back
+                    </a>
+                </div>
+                {% if mini_shop_mode %}
+                <p class="text-muted small px-3 pt-2 mb-0">
+                    <strong>Store Manager</strong> — inventory, finance, users, settings (Store Back Office).<br>
+                    <strong>Sales Person</strong> — sell at POS only; no back office.
+                </p>
+                {% else %}
+                <p class="text-muted small px-3 pt-2 mb-0">Only create a user for staff who need to log in.</p>
+                {% endif %}
+                <form method="post" class="mt-4">
+                    {% csrf_token %}
+                    
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">{{ form.username.label }} <span class="text-danger">*</span></label>
+                            {{ form.username }}
+                            {% if form.username.errors %}
+                                <div class="text-danger small">{{ form.username.errors }}</div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label class="form-label">{{ form.email.label }} <span class="text-danger">*</span></label>
+                            {{ form.email }}
+                            {% if form.email.errors %}
+                                <div class="text-danger small">{{ form.email.errors }}</div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label class="form-label">{{ form.first_name.label }}</label>
+                            {{ form.first_name }}
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label class="form-label">{{ form.last_name.label }}</label>
+                            {{ form.last_name }}
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label class="form-label">{{ form.password1.label }} <span class="text-danger">*</span></label>
+                            {{ form.password1 }}
+                            {% if form.password1.errors %}
+                                <div class="text-danger small">{{ form.password1.errors }}</div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label class="form-label">{{ form.password2.label }} <span class="text-danger">*</span></label>
+                            {{ form.password2 }}
+                            {% if form.password2.errors %}
+                                <div class="text-danger small">{{ form.password2.errors }}</div>
+                            {% endif %}
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label class="form-label">{{ form.role.label }} <span class="text-danger">*</span></label>
+                            {{ form.role }}
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label class="form-label">{{ form.phone.label }}</label>
+                            {{ form.phone }}
+                        </div>
+                        
+                        {% if not mini_shop_mode %}
+                        <div class="col-12">
+                            <hr>
+                            <h6>Permissions</h6>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <div class="form-check">
+                                {{ form.can_approve_credit }}
+                                <label class="form-check-label" for="{{ form.can_approve_credit.id_for_label }}">
+                                    {{ form.can_approve_credit.label }}
+                                </label>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <div class="form-check">
+                                {{ form.can_manage_users }}
+                                <label class="form-check-label" for="{{ form.can_manage_users.id_for_label }}">
+                                    {{ form.can_manage_users.label }}
+                                </label>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <div class="form-check">
+                                {{ form.can_view_reports }}
+                                <label class="form-check-label" for="{{ form.can_view_reports.id_for_label }}">
+                                    {{ form.can_view_reports.label }}
+                                </label>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <div class="form-check">
+                                {{ form.can_manage_inventory }}
+                                <label class="form-check-label" for="{{ form.can_manage_inventory.id_for_label }}">
+                                    {{ form.can_manage_inventory.label }}
+                                </label>
+                            </div>
+                        </div>
+                        {% endif %}
+                        
+                        <div class="col-12 mt-4">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-save me-2"></i>Create User
+                            </button>
+                            <a href="{% url users_list_url %}" class="btn btn-secondary">
+                                <i class="fas fa-times me-2"></i>Cancel
+                            </a>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

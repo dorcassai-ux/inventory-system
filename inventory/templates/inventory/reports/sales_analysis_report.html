@@ -1,0 +1,244 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Sales Analysis Report - Inventory Management System{% endblock %}
+
+{% block role_name %}stock{% endblock %}
+{% block role_display %}Stock Keeper{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #e65100;
+    --role-accent: #c8e6c9;
+    --role-primary-rgb: 230, 81, 0;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Stock Keeper{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_stock.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-chart-bar me-2"></i>Sales Analysis Report</h2>
+        <div>
+            <form method="get" class="d-inline">
+                <input type="date" name="date_from" value="{{ date_from|date:'Y-m-d' }}" class="form-control d-inline-block" style="width: auto;">
+                <span class="mx-2">to</span>
+                <input type="date" name="date_to" value="{{ date_to|date:'Y-m-d' }}" class="form-control d-inline-block" style="width: auto;">
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-search me-2"></i>View Report
+                </button>
+            </form>
+            <a href="{% url 'dashboard' %}" class="btn btn-secondary ms-2">
+                <i class="fas fa-arrow-left me-2"></i>Back
+            </a>
+        </div>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card bg-primary text-white">
+                <div class="card-body">
+                    <h6 class="card-title">Total Sales</h6>
+                    <h4>GH₵ {{ total_sales|floatformat:2 }}</h4>
+                    <small>Period: {{ date_from|date:"M d" }} - {{ date_to|date:"M d, Y" }}</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-success text-white">
+                <div class="card-body">
+                    <h6 class="card-title">Retail Sales</h6>
+                    <h4>GH₵ {{ retail_value|floatformat:2 }}</h4>
+                    <small>{{ retail_percentage|floatformat:1 }}% | {{ retail_pieces|floatformat:0 }} pieces</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-info text-white">
+                <div class="card-body">
+                    <h6 class="card-title">Wholesale Sales</h6>
+                    <h4>GH₵ {{ wholesale_value|floatformat:2 }}</h4>
+                    <small>{{ wholesale_percentage|floatformat:1 }}% | {{ wholesale_boxes|floatformat:2 }} boxes</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-warning text-white">
+                <div class="card-body">
+                    <h6 class="card-title">Gross Profit</h6>
+                    <h4>GH₵ {{ gross_profit|floatformat:2 }}</h4>
+                    <small>Margin: {{ margin_percentage|floatformat:2 }}%</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Profit Margin Analysis -->
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Profit Margin Analysis</h5>
+                </div>
+                <div class="card-body">
+                    <table class="table">
+                        <tr>
+                            <td><strong>Total Sales</strong></td>
+                            <td class="text-end">GH₵ {{ total_sales|floatformat:2 }}</td>
+                        </tr>
+                        <tr>
+                            <td>Cost of Goods Sold</td>
+                            <td class="text-end">GH₵ {{ cogs|floatformat:2 }}</td>
+                        </tr>
+                        <tr class="table-success">
+                            <td><strong>Gross Profit</strong></td>
+                            <td class="text-end"><strong>GH₵ {{ gross_profit|floatformat:2 }}</strong></td>
+                        </tr>
+                        <tr>
+                            <td><strong>Overall Margin</strong></td>
+                            <td class="text-end"><strong>{{ margin_percentage|floatformat:2 }}%</strong></td>
+                        </tr>
+                        <tr>
+                            <td>Retail Margin</td>
+                            <td class="text-end">{{ retail_margin|floatformat:2 }}%</td>
+                        </tr>
+                        <tr>
+                            <td>Wholesale Margin</td>
+                            <td class="text-end">{{ wholesale_margin|floatformat:2 }}%</td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Sales Breakdown</h5>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between mb-1">
+                            <span>Retail Sales</span>
+                            <span>{{ retail_percentage|floatformat:1 }}%</span>
+                        </div>
+                        <div class="progress" style="height: 25px;">
+                            <div class="progress-bar bg-success" role="progressbar" style="width: {{ retail_percentage }}%">
+                                GH₵ {{ retail_value|floatformat:2 }}
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="d-flex justify-content-between mb-1">
+                            <span>Wholesale Sales</span>
+                            <span>{{ wholesale_percentage|floatformat:1 }}%</span>
+                        </div>
+                        <div class="progress" style="height: 25px;">
+                            <div class="progress-bar bg-info" role="progressbar" style="width: {{ wholesale_percentage }}%">
+                                GH₵ {{ wholesale_value|floatformat:2 }}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Top Products -->
+    <div class="card mb-4">
+        <div class="card-header">
+            <h5 class="mb-0">Top 10 Products by Sales Value</h5>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Rank</th>
+                            <th>Product</th>
+                            <th class="text-center">Retail Sales</th>
+                            <th class="text-center">Wholesale Sales</th>
+                            <th class="text-center">Total Sales Value</th>
+                            <th class="text-center">% of Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in top_products %}
+                        <tr>
+                            <td><strong>#{{ forloop.counter }}</strong></td>
+                            <td>
+                                <strong>{{ item.product.name }}</strong><br>
+                                <small class="text-muted">{{ item.product.sku|default:"N/A" }}</small>
+                            </td>
+                            <td class="text-center">
+                                <span class="badge bg-success">{{ item.retail_pieces|floatformat:0 }} pieces</span>
+                            </td>
+                            <td class="text-center">
+                                <span class="badge bg-info">{{ item.bulk_boxes|floatformat:2 }} boxes</span>
+                            </td>
+                            <td class="text-center">
+                                <strong>GH₵ {{ item.total_value|floatformat:2 }}</strong>
+                            </td>
+                            <td class="text-center">
+                                <div class="progress" style="height: 20px;">
+                                    <div class="progress-bar" role="progressbar" style="width: {{ item.retail_percentage }}%">
+                                        {{ item.retail_percentage|floatformat:1 }}%
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-4">
+                                <i class="fas fa-inbox fa-3x mb-3"></i>
+                                <p>No sales data for this period.</p>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Daily Sales Trend -->
+    <div class="card">
+        <div class="card-header">
+            <h5 class="mb-0">Daily Sales Trend</h5>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-sm">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th class="text-end">Sales Count</th>
+                            <th class="text-end">Total Sales</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for day in daily_sales %}
+                        <tr>
+                            <td>{{ day.sale_date__date|date:"M d, Y" }}</td>
+                            <td class="text-end">{{ day.count }}</td>
+                            <td class="text-end">GH₵ {{ day.total|floatformat:2 }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="3" class="text-center text-muted py-3">No sales data</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

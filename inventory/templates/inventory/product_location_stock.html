@@ -1,0 +1,124 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Stock by Location - {{ product.name }} - Inventory Management System{% endblock %}
+
+{% block role_name %}stock{% endblock %}
+{% block role_display %}Stock Keeper{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #e65100;
+    --role-accent: #c8e6c9;
+    --role-primary-rgb: 230, 81, 0;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Stock Keeper{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_stock.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="mb-1">{{ product.name }}</h2>
+            <p class="text-muted mb-0">Stock by Location</p>
+        </div>
+        <a href="{% url 'low_stock_management' %}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Back to Low Stock
+        </a>
+    </div>
+
+    <div class="card">
+        <div class="card-header bg-light">
+            <h5 class="mb-0"><i class="fas fa-map-marker-alt me-2"></i>Stock Distribution Across Locations</h5>
+        </div>
+        <div class="card-body">
+            {% if location_stock %}
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Location name</th>
+                            <th class="text-end">Bulk quantity</th>
+                            <th class="text-end">Base quantity</th>
+                            <th>Location status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in location_stock %}
+                        <tr>
+                            <td><strong>{{ item.location.name }}</strong>
+                                <br><small class="text-muted">{{ item.location.get_location_type_display }}</small>
+                            </td>
+                            <td class="text-end">
+                                {{ item.stock_bulk|floatformat:2 }} {{ product.get_bulk_unit_display|lower }}
+                            </td>
+                            <td class="text-end">
+                                {{ item.stock_retail|floatformat:0 }} {{ product.get_base_unit_display|lower }}
+                            </td>
+                            <td>
+                                {% if item.status == 'OK' %}
+                                <span class="badge bg-success">OK</span>
+                                {% elif item.status == 'Critical' %}
+                                <span class="badge bg-danger">Critical</span>
+                                {% else %}
+                                <span class="badge bg-warning text-dark">Low</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center text-muted py-5">
+                <i class="fas fa-box-open fa-3x mb-3 d-block"></i>
+                <p>No stock found in any location for this product.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card mt-4">
+        <div class="card-header bg-light">
+            <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i>Product summary</h5>
+        </div>
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-3">
+                    <strong>Total stock (base):</strong>
+                    <p class="mb-0"><span class="badge bg-primary">{{ total_stock_base|floatformat:0 }} {{ product.get_base_unit_display|lower }}</span></p>
+                </div>
+                <div class="col-md-3">
+                    <strong>Total stock (bulk):</strong>
+                    <p class="mb-0"><span class="badge bg-secondary">{{ total_stock_bulk|floatformat:2 }} {{ product.get_bulk_unit_display|lower }}</span></p>
+                </div>
+                <div class="col-md-2">
+                    <strong>Min (base):</strong>
+                    <p class="mb-0">{{ min_base|floatformat:0|default:"—" }} {{ product.get_base_unit_display|lower }}</p>
+                </div>
+                <div class="col-md-2">
+                    <strong>Min (bulk):</strong>
+                    <p class="mb-0">{{ min_bulk|floatformat:2|default:"—" }} {{ product.get_bulk_unit_display|lower }}</p>
+                </div>
+                <div class="col-md-2">
+                    <strong>Status:</strong>
+                    <p class="mb-0">
+                        {% if product.is_low_stock %}
+                        <span class="badge bg-danger">Low stock</span>
+                        {% else %}
+                        <span class="badge bg-success">Adequate</span>
+                        {% endif %}
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

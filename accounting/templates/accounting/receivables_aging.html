@@ -1,0 +1,306 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Receivables Aging - Store Back Office - Inventory Management System{% endblock %}
+
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Back Office{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #4a148c;
+    --role-accent: #a5f3fc;
+    --role-primary-rgb: 74, 20, 140;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Store Back Office{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <h2><i class="fas fa-money-bill-wave me-2"></i>Receivables Aging Report</h2>
+        <a href="{% url 'accounting_index' %}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Back
+        </a>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-3 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label">Due date from</label>
+                    <input type="date" name="date_from" class="form-control" value="{{ date_from }}">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Due date to</label>
+                    <input type="date" name="date_to" class="form-control" value="{{ date_to }}">
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-filter me-1"></i>Apply</button>
+                </div>
+                <div class="col-md-2">
+                    <a href="{% url 'receivables_aging' %}" class="btn btn-outline-secondary">Clear</a>
+                </div>
+            </form>
+            <p class="text-muted small mb-0 mt-2">Leave blank to show all outstanding receivables.</p>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <div class="col-md-3">
+            <div class="card border-primary">
+                <div class="card-body text-center">
+                    <h6 class="text-muted">Current</h6>
+                    <h4 class="text-primary">GH₵{{ aging_summary.current|floatformat:2 }}</h4>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-warning">
+                <div class="card-body text-center">
+                    <h6 class="text-muted">1-30 Days</h6>
+                    <h4 class="text-warning">GH₵{{ aging_summary.days_30|floatformat:2 }}</h4>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-warning">
+                <div class="card-body text-center">
+                    <h6 class="text-muted">31-60 Days</h6>
+                    <h4 class="text-warning">GH₵{{ aging_summary.days_60|floatformat:2 }}</h4>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-danger">
+                <div class="card-body text-center">
+                    <h6 class="text-muted">Over 90 Days</h6>
+                    <h4 class="text-danger">GH₵{{ aging_summary.over_90|floatformat:2 }}</h4>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h5 class="mb-0">Receivables by Age</h5>
+        </div>
+        <div class="card-body">
+            <ul class="nav nav-tabs mb-3">
+                <li class="nav-item">
+                    <a class="nav-link active" data-bs-toggle="tab" href="#current">Current</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" data-bs-toggle="tab" href="#days30">1-30 Days</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" data-bs-toggle="tab" href="#days60">31-60 Days</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" data-bs-toggle="tab" href="#days90">61-90 Days</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" data-bs-toggle="tab" href="#over90">Over 90 Days</a>
+                </li>
+            </ul>
+
+            <div class="tab-content">
+                <div class="tab-pane fade show active" id="current">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Customer</th>
+                                    <th>Invoice</th>
+                                    <th class="text-end">Amount</th>
+                                    <th class="text-end">Paid</th>
+                                    <th class="text-end">Balance</th>
+                                    <th>Due Date</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for rec in current %}
+                                <tr>
+                                    <td>{{ rec.customer.name }}</td>
+                                    <td>{{ rec.invoice.invoice_number }}</td>
+                                    <td class="text-end">GH₵{{ rec.amount|floatformat:2 }}</td>
+                                    <td class="text-end">GH₵{{ rec.paid_amount|floatformat:2 }}</td>
+                                    <td class="text-end"><strong>GH₵{{ rec.balance|floatformat:2 }}</strong></td>
+                                    <td>{{ rec.due_date|date:"M d, Y" }}</td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="6" class="text-center text-muted">No current receivables</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="tab-pane fade" id="days30">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Customer</th>
+                                    <th>Invoice</th>
+                                    <th class="text-end">Balance</th>
+                                    <th>Due Date</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for rec in days_30 %}
+                                <tr>
+                                    <td>{{ rec.customer.name }}</td>
+                                    <td>{{ rec.invoice.invoice_number }}</td>
+                                    <td class="text-end"><strong>GH₵{{ rec.balance|floatformat:2 }}</strong></td>
+                                    <td>{{ rec.due_date|date:"M d, Y" }}</td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="4" class="text-center text-muted">No receivables in this range</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="tab-pane fade" id="days60">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Customer</th>
+                                    <th>Invoice</th>
+                                    <th class="text-end">Balance</th>
+                                    <th>Due Date</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for rec in days_60 %}
+                                <tr>
+                                    <td>{{ rec.customer.name }}</td>
+                                    <td>{{ rec.invoice.invoice_number }}</td>
+                                    <td class="text-end"><strong>GH₵{{ rec.balance|floatformat:2 }}</strong></td>
+                                    <td>{{ rec.due_date|date:"M d, Y" }}</td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="4" class="text-center text-muted">No receivables in this range</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="tab-pane fade" id="days90">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Customer</th>
+                                    <th>Invoice</th>
+                                    <th class="text-end">Balance</th>
+                                    <th>Due Date</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for rec in days_90 %}
+                                <tr>
+                                    <td>{{ rec.customer.name }}</td>
+                                    <td>{{ rec.invoice.invoice_number }}</td>
+                                    <td class="text-end"><strong>GH₵{{ rec.balance|floatformat:2 }}</strong></td>
+                                    <td>{{ rec.due_date|date:"M d, Y" }}</td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="4" class="text-center text-muted">No receivables in this range</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="tab-pane fade" id="over90">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Customer</th>
+                                    <th>Invoice</th>
+                                    <th class="text-end">Balance</th>
+                                    <th>Due Date</th>
+                                    <th>Days Overdue</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for rec in days_over_90 %}
+                                <tr>
+                                    <td>{{ rec.customer.name }}</td>
+                                    <td>{{ rec.invoice.invoice_number }}</td>
+                                    <td class="text-end"><strong class="text-danger">GH₵ {{ rec.balance|floatformat:2 }}</strong></td>
+                                    <td>{{ rec.due_date|date:"M d, Y" }}</td>
+                                    <td><span class="badge bg-danger">{{ rec.due_date|timesince }}</span></td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="5" class="text-center text-muted">No receivables over 90 days</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mt-4">
+        <div class="card-header">All receivables </div>
+        <div class="card-body table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Customer</th>
+                        <th>Invoice</th>
+                        <th class="text-end">Amount</th>
+                        <th class="text-end">Paid</th>
+                        <th class="text-end">Balance</th>
+                        <th>Due Date</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for rec in receivables_page %}
+                    <tr>
+                        <td>{{ rec.customer.name }}</td>
+                        <td>{{ rec.invoice.invoice_number }}</td>
+                        <td class="text-end">GH₵ {{ rec.amount|floatformat:2 }}</td>
+                        <td class="text-end">GH₵ {{ rec.paid_amount|floatformat:2 }}</td>
+                        <td class="text-end"><strong>GH₵ {{ rec.balance|floatformat:2 }}</strong></td>
+                        <td>{{ rec.due_date|date:"M d, Y" }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6" class="text-center text-muted">No receivables</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if receivables_page.paginator.num_pages > 1 %}
+        <div class="card-footer">
+            <nav><ul class="pagination pagination-sm mb-0">
+                {% if receivables_page.has_previous %}<li class="page-item"><a class="page-link" href="?page={{ receivables_page.previous_page_number }}">Previous</a></li>{% endif %}
+                <li class="page-item disabled"><span class="page-link">Page {{ receivables_page.number }} of {{ receivables_page.paginator.num_pages }}</span></li>
+                {% if receivables_page.has_next %}<li class="page-item"><a class="page-link" href="?page={{ receivables_page.next_page_number }}">Next</a></li>{% endif %}
+            </ul></nav>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

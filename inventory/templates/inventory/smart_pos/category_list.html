@@ -1,0 +1,192 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Categories - Admin - Inventory{% endblock %}
+{% block role_name %}admin{% endblock %}
+{% block role_display %}Administrator{% endblock %}
+
+{% block sidebar_title %}System Admin{% endblock %}
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-sitemap me-2"></i>Categories</h2>
+        <div>
+            <a href="{% url 'mm_admin_category_add' %}" class="btn btn-primary"><i class="fas fa-plus me-2"></i>Add Category</a>
+        </div>
+    </div>
+    <div class="card mb-3">
+        <div class="card-body py-2">
+            <form method="get" action="{% url 'mm_admin_category_list' %}" class="row g-2 align-items-end">
+                <div class="col-auto">
+                    <label class="form-label small mb-0">Filter</label>
+                    <input type="text" name="search" class="form-control form-control-sm" value="{{ search }}" placeholder="Name or code...">
+                </div>
+                <div class="col-auto">
+                    <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+                    <a href="{% url 'mm_admin_category_list' %}" class="btn btn-sm btn-outline-secondary">Clear</a>
+                </div>
+            </form>
+        </div>
+    </div>
+    <div class="card">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th style="width: 2rem;"></th>
+                            <th>Name</th>
+                            <th>Code</th>
+                            <th>Active</th>
+                            <th>Batch tracking</th>
+                            <th>SKU pattern</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for c in categories %}
+                        {% if c.children.exists %}
+                        <tr class="category-parent-row" data-category-id="{{ c.pk }}">
+                            <td>
+                                <button type="button" class="btn btn-sm btn-outline-secondary p-0 expand-btn" data-target="sub-{{ c.pk }}" aria-label="Expand/collapse">
+                                    <i class="fas fa-chevron-right expand-icon"></i>
+                                </button>
+                            </td>
+                            <td><strong>{{ c.name }}</strong></td>
+                            <td>{% if c.is_active %}<span class="badge bg-success">Yes</span>{% else %}<span class="badge bg-secondary">No</span>{% endif %}</td>
+                            <td colspan="4" class="text-muted small">Has subcategories — expand to see subcategories and actions</td>
+                        </tr>
+                        {% for sub in c.children.all %}
+                        <tr class="subcategory-row d-none" data-parent-id="{{ c.pk }}">
+                            <td></td>
+                            <td><span class="ms-3"><i class="fas fa-level-up-alt fa-rotate-90 me-1 text-muted"></i>{{ sub.name }}</span></td>
+                            <td><code>{{ sub.category_code|default:"—" }}</code></td>
+                            <td>{% if sub.is_active %}<span class="badge bg-success">Yes</span>{% else %}<span class="badge bg-secondary">No</span>{% endif %}</td>
+                            <td>{% if sub.batch_tracking_enabled %}<span class="badge bg-info">Yes</span>{% else %}No{% endif %}</td>
+                            <td><small>{{ sub.sku_pattern|default:"—"|truncatechars:40 }}</small></td>
+                            <td>
+                                <a href="{% url 'mm_admin_attribute_add_standalone' %}?category={{ c.pk }}&subcategory={{ sub.pk }}" class="btn btn-sm btn-outline-secondary me-1">Add attribute</a>
+                                <a href="{% url 'mm_admin_category_edit' sub.pk %}" class="btn btn-sm btn-outline-primary me-1">Edit</a>
+                                <button type="button" class="btn btn-sm btn-outline-info" data-bs-toggle="modal" data-bs-target="#detailModal{{ sub.pk }}">View</button>
+                                <form method="post" action="{% url 'mm_admin_category_delete' sub.pk %}" class="d-inline" onsubmit="return confirm('Delete subcategory \u201C{{ sub.name }}\u201D? Past records are not changed.');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                        {% else %}
+                        <tr>
+                            <td></td>
+                            <td>{{ c.name }}</td>
+                            <td><code>{{ c.category_code|default:"—" }}</code></td>
+                            <td>{% if c.is_active %}<span class="badge bg-success">Yes</span>{% else %}<span class="badge bg-secondary">No</span>{% endif %}</td>
+                            <td>{% if c.batch_tracking_enabled %}<span class="badge bg-info">Yes</span>{% else %}No{% endif %}</td>
+                            <td><small>{{ c.sku_pattern|default:"—"|truncatechars:40 }}</small></td>
+                            <td>
+                                <a href="{% url 'mm_admin_category_add' %}?parent={{ c.pk }}" class="btn btn-sm btn-outline-success me-1">Add subcategory</a>
+                                <a href="{% url 'mm_admin_attribute_add_standalone' %}?category={{ c.pk }}" class="btn btn-sm btn-outline-secondary me-1">Add attribute</a>
+                                <a href="{% url 'mm_admin_category_edit' c.pk %}" class="btn btn-sm btn-outline-primary me-1">Edit</a>
+                                <button type="button" class="btn btn-sm btn-outline-info" data-bs-toggle="modal" data-bs-target="#detailModal{{ c.pk }}">View</button>
+                                <form method="post" action="{% url 'mm_admin_category_delete' c.pk %}" class="d-inline" onsubmit="return confirm('Delete category \u201C{{ c.name }}\u201D? Past records are not changed.');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endif %}
+                        {% empty %}
+                        <tr><td colspan="7" class="text-center text-muted">No categories. Add one to use SKU patterns and batch tracking.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if categories.paginator.num_pages > 1 %}
+            <nav class="mt-3">
+                <ul class="pagination pagination-sm mb-0">
+                    {% if categories.has_previous %}
+                    <li class="page-item"><a class="page-link" href="?page={{ categories.previous_page_number }}{% if search %}&search={{ search|urlencode }}{% endif %}">Previous</a></li>
+                    {% endif %}
+                    <li class="page-item disabled"><span class="page-link">Page {{ categories.number }} of {{ categories.paginator.num_pages }}</span></li>
+                    {% if categories.has_next %}
+                    <li class="page-item"><a class="page-link" href="?page={{ categories.next_page_number }}{% if search %}&search={{ search|urlencode }}{% endif %}">Next</a></li>
+                    {% endif %}
+                </ul>
+            </nav>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- View details modals -->
+{% for c in categories %}
+<div class="modal fade" id="detailModal{{ c.pk }}" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Category: {{ c.name }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <table class="table table-sm">
+                    <tr><th>Name</th><td>{{ c.name }}</td></tr>
+                    <tr><th>Code</th><td><code>{{ c.category_code|default:"—" }}</code></td></tr>
+                    <tr><th>Batch tracking</th><td>{% if c.batch_tracking_enabled %}Yes{% else %}No{% endif %}</td></tr>
+                    <tr><th>SKU pattern</th><td>{{ c.sku_pattern|default:"—" }}</td></tr>
+                    <tr><th>Parent</th><td>{{ c.parent.name|default:"—" }}</td></tr>
+                </table>
+                <a href="{% url 'mm_admin_category_edit' c.pk %}" class="btn btn-primary">Edit</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endfor %}
+{% for c in categories %}
+{% for sub in c.children.all %}
+<div class="modal fade" id="detailModal{{ sub.pk }}" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Subcategory: {{ sub.name }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <table class="table table-sm">
+                    <tr><th>Name</th><td>{{ sub.name }}</td></tr>
+                    <tr><th>Code</th><td><code>{{ sub.category_code|default:"—" }}</code></td></tr>
+                    <tr><th>Parent</th><td>{{ sub.parent.name }}</td></tr>
+                    <tr><th>SKU pattern</th><td>{{ sub.sku_pattern|default:"—" }}</td></tr>
+                </table>
+                <a href="{% url 'mm_admin_category_edit' sub.pk %}" class="btn btn-primary me-1">Edit</a>
+                <a href="{% url 'mm_admin_attribute_add_standalone' %}?category={{ c.pk }}&subcategory={{ sub.pk }}" class="btn btn-outline-secondary">Add attribute</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endfor %}
+{% endfor %}
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('.expand-btn').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            var targetId = this.getAttribute('data-target');
+            var parentId = this.closest('tr').getAttribute('data-category-id');
+            var rows = document.querySelectorAll('.subcategory-row[data-parent-id="' + parentId + '"]');
+            var icon = this.querySelector('.expand-icon');
+            if (rows[0] && rows[0].classList.contains('d-none')) {
+                rows.forEach(function(r) { r.classList.remove('d-none'); });
+                if (icon) { icon.classList.remove('fa-chevron-right'); icon.classList.add('fa-chevron-down'); }
+            } else {
+                rows.forEach(function(r) { r.classList.add('d-none'); });
+                if (icon) { icon.classList.remove('fa-chevron-down'); icon.classList.add('fa-chevron-right'); }
+            }
+        });
+    });
+});
+</script>
+{% endblock %}

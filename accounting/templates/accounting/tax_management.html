@@ -1,0 +1,115 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Tax Management - Store Back Office - Inventory Management System{% endblock %}
+
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Back Office{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #4a148c;
+    --role-accent: #a5f3fc;
+    --role-primary-rgb: 74, 20, 140;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Store Back Office{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    {% if default_business %}
+    <div class="card mb-4">
+        <div class="card-header"><h5 class="mb-0">Business tax settings</h5></div>
+        <div class="card-body">
+            <form method="post" class="row g-3 align-items-end">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="save_business_tax">
+                <div class="col-md-3">
+                    <label class="form-label">Business</label>
+                    <input type="text" class="form-control" value="{{ default_business.name }}" readonly>
+                </div>
+                <div class="col-md-2">
+                    <div class="form-check mt-4">
+                        <input class="form-check-input" type="checkbox" name="vat_registered" id="vat_registered" {% if default_business.vat_registered %}checked{% endif %}>
+                        <label class="form-check-label" for="vat_registered">VAT registered</label>
+                    </div>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">TIN</label>
+                    <input type="text" name="tin_number" class="form-control" value="{{ default_business.tin_number }}">
+                </div>
+                <div class="col-md-3">
+                    <div class="form-check mt-4">
+                        <input class="form-check-input" type="checkbox" name="prices_tax_inclusive" id="prices_tax_inclusive" {% if default_business.prices_tax_inclusive %}checked{% endif %}>
+                        <label class="form-check-label" for="prices_tax_inclusive">Shelf prices include tax</label>
+                    </div>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary w-100">Save</button>
+                </div>
+            </form>
+            <p class="text-muted small mb-0 mt-2">Turn on VAT registered before adding POS tax rates below. POS applies taxes only when this is enabled.</p>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <h2><i class="fas fa-file-invoice me-2"></i>Tax Management</h2>
+        <div>
+            {% if profile.is_Store Back Office %}
+            <a href="{% url 'calculate_vat' %}" class="btn btn-outline-primary me-2">
+                <i class="fas fa-calculator me-2"></i>Calculate VAT
+            </a>
+            {% endif %}
+            <a href="{% url 'pos_tax_add' %}" class="btn btn-primary">
+                <i class="fas fa-plus me-2"></i>Add tax
+            </a>
+        </div>
+    </div>
+
+    <div class="alert alert-light border">
+        Use <strong>POS sales taxes</strong> below to define per-business output taxes, categories (VAT-like vs other), and effective dates.
+        POS only reads and applies them. Use <strong>Calculate VAT</strong> for period summaries that separate VAT from other taxes.
+    </div>
+
+    {% include 'accounting/includes/pos_sales_taxes_section.html' %}
+
+    {% if gra_pending_returns %}
+    <div class="card mb-3">
+        <div class="card-header"><h5 class="mb-0">GRA VAT returns (draft / calculated)</h5></div>
+        <div class="card-body py-2">
+            <ul class="mb-0 small">
+                {% for g in gra_pending_returns %}
+                <li><a href="{% url 'view_gra_vat_return' g.pk %}">Period ending {{ g.period_end }}</a> — {{ g.get_filing_status_display }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if upcoming_due_dates %}
+    <div class="card mb-4">
+        <div class="card-header">
+            <h5 class="mb-0">Upcoming tax due dates</h5>
+        </div>
+        <div class="card-body p-0">
+            <ul class="list-group list-group-flush">
+                {% for u in upcoming_due_dates %}
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                    <span>{{ u.type }} — {{ u.period_label }}</span>
+                    <span class="badge bg-secondary">{{ u.due_date }} ({{ u.days_remaining }} days)</span>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

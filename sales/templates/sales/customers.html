@@ -1,0 +1,221 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Customers - Inventory Management System{% endblock %}
+
+{% block role_name %}sales{% endblock %}
+{% block role_display %}Salesperson{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #0277bd;
+    --role-accent: #ff7043;
+    --role-primary-rgb: 2, 119, 189;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Salesperson{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_sales.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-users me-2"></i>Customer Management</h2>
+        <div class="btn-group">
+            <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-left me-2"></i>Back
+            </a>
+            <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addCustomerModal">
+                <i class="fas fa-plus me-2"></i>Add Customer
+            </button>
+        </div>
+    </div>
+    
+    <!-- Date Filter -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-3 align-items-end">
+                <div class="col-md-3">
+                    <label class="form-label">Search by Name</label>
+                    <input type="text" name="name" class="form-control" placeholder="Customer name..." value="{{ name_search|default:'' }}">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Filter by Date</label>
+                    <select name="date_filter" class="form-select" id="dateFilter">
+                        <option value="all" {% if date_filter == 'all' or not date_filter %}selected{% endif %}>All Time</option>
+                        <option value="today" {% if date_filter == 'today' %}selected{% endif %}>Today</option>
+                        <option value="week" {% if date_filter == 'week' %}selected{% endif %}>This Week</option>
+                        <option value="month" {% if date_filter == 'month' %}selected{% endif %}>This Month</option>
+                        <option value="year" {% if date_filter == 'year' %}selected{% endif %}>This Year</option>
+                        <option value="custom" {% if date_filter == 'custom' %}selected{% endif %}>Custom Range</option>
+                    </select>
+                </div>
+                <div class="col-md-3" id="dateFromGroup" style="display: {% if date_filter == 'custom' %}block{% else %}none{% endif %};">
+                    <label class="form-label">From Date</label>
+                    <input type="date" name="date_from" class="form-control" value="{{ date_from }}">
+                </div>
+                <div class="col-md-3" id="dateToGroup" style="display: {% if date_filter == 'custom' %}block{% else %}none{% endif %};">
+                    <label class="form-label">To Date</label>
+                    <input type="date" name="date_to" class="form-control" value="{{ date_to }}">
+                </div>
+                <div class="col-md-3">
+                    <button type="submit" class="btn btn-primary me-2">
+                        <i class="fas fa-filter me-1"></i>Filter
+                    </button>
+                    <a href="{% url 'customers' %}" class="btn btn-secondary">
+                        <i class="fas fa-redo me-1"></i>Reset
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    {% if customers %}
+    <div class="card">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Phone</th>
+                            <th>Email</th>
+                            <th>Outstanding Balance</th>
+                            <th>Credit Limit</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for customer in customers %}
+                        <tr>
+                            <td><strong>{{ customer.name }}</strong></td>
+                            <td>{{ customer.phone|default:"-" }}</td>
+                            <td>{{ customer.email|default:"-" }}</td>
+                            <td>
+                                {% if customer.outstanding_balance > 0 %}
+                                <span class="badge bg-danger">GH₵ {{ customer.outstanding_balance|floatformat:2 }}</span>
+                                {% else %}
+                                <span class="badge bg-success">GH₵ 0.00</span>
+                                {% endif %}
+                            </td>
+                            <td>GH₵ {{ customer.credit_limit|floatformat:2 }}</td>
+                            <td>
+                                <div class="btn-group btn-group-sm">
+                                    <a href="{% url 'process_payment' customer.id %}" class="btn btn-success" title="Record Payment">
+                                        <i class="fas fa-money-bill-wave me-1"></i>Pay
+                                    </a>
+                                    <a href="{% url 'view_customer' customer.id %}" class="btn btn-outline-primary" title="View Details">
+                                        <i class="fas fa-eye"></i>
+                                    </a>
+                                    <a href="{% url 'edit_customer' customer.id %}" class="btn btn-outline-secondary" title="Edit">
+                                        <i class="fas fa-edit"></i>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% if customer.outstanding_balance > 0 %}
+                            {% for customer_id, payments in payment_history.items %}
+                                {% if customer_id == customer.id and payments %}
+                                <tr class="table-light">
+                                    <td colspan="6">
+                                        <small><strong>Recent Payments:</strong></small>
+                                        <div class="ms-3">
+                                            {% for payment in payments %}
+                                            <span class="badge bg-info me-2">
+                                                GH₵ {{ payment.amount_paid|floatformat:2 }} on {{ payment.issued_at|date:"M d, Y" }}
+                                            </span>
+                                            {% endfor %}
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endif %}
+                            {% endfor %}
+                        {% endif %}
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% if customers_page.has_other_pages %}
+        <div class="card-footer d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <span class="text-muted">Page {{ customers_page.number }} of {{ customers_page.paginator.num_pages }} ({{ customers_page.paginator.count }} total)</span>
+            <ul class="pagination pagination-sm mb-0">
+                {% if customers_page.has_previous %}
+                <li class="page-item"><a class="page-link" href="?page={{ customers_page.previous_page_number }}{% if name_search %}&name={{ name_search|urlencode }}{% endif %}{% if date_filter %}&date_filter={{ date_filter }}{% endif %}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}">Previous</a></li>
+                {% endif %}
+                {% if customers_page.has_next %}
+                <li class="page-item"><a class="page-link" href="?page={{ customers_page.next_page_number }}{% if name_search %}&name={{ name_search|urlencode }}{% endif %}{% if date_filter %}&date_filter={{ date_filter }}{% endif %}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}">Next</a></li>
+                {% endif %}
+            </ul>
+        </div>
+        {% endif %}
+    </div>
+    {% else %}
+    <div class="alert alert-info text-center">
+        <i class="fas fa-info-circle me-2"></i>No customers found. Start by creating a new customer.
+    </div>
+    {% endif %}
+</div>
+
+<!-- Add Customer Modal -->
+<div class="modal fade" id="addCustomerModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title"><i class="fas fa-user-plus me-2"></i>Add New Customer</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" action="{% url 'create_customer' %}">
+                {% csrf_token %}
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Customer Name <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" name="name" required placeholder="Enter customer name">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Phone Number</label>
+                            <input type="text" class="form-control" name="phone" placeholder="e.g., 0244123456">
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Email</label>
+                            <input type="email" class="form-control" name="email" placeholder="customer@example.com">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Customer Type</label>
+                            <select class="form-select" name="customer_type">
+                                <option value="retail">Retail</option>
+                                <option value="wholesale">Wholesale</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Address</label>
+                        <textarea class="form-control" name="address" rows="3" placeholder="Customer address"></textarea>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Credit Limit (GH₵)</label>
+                            <input type="number" class="form-control" name="credit_limit" step="0.01" min="0" value="0" placeholder="0.00">
+                            <small class="form-text text-muted">Maximum credit amount allowed for this customer</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save me-2"></i>Create Customer
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

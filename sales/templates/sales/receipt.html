@@ -1,0 +1,187 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Receipt - {{ sale.invoice_number }} - Inventory Management System{% endblock %}
+
+{% block role_name %}sales{% endblock %}
+{% block role_display %}Salesperson{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #0277bd;
+    --role-accent: #ff7043;
+    --role-primary-rgb: 2, 119, 189;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Salesperson{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_sales.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card shadow-sm">
+                <div class="card-body p-4">
+                    <!-- Store Header -->
+                    <div class="text-center mb-4">
+                        {% if store_name and store_name != 'Grocery Store' %}
+                        <h2 class="mb-1">{{ store_name }}</h2>
+                        {% endif %}
+                        {% if store_address %}
+                        <p class="text-muted mb-1">{{ store_address }}</p>
+                        {% endif %}
+                        {% if store_phone %}
+                        <p class="text-muted mb-1">Phone: {{ store_phone }}</p>
+                        {% endif %}
+                        {% if store_email %}
+                        <p class="text-muted mb-3">Email: {{ store_email }}</p>
+                        {% endif %}
+                        <hr>
+                    </div>
+
+                    <!-- Receipt Info -->
+                    <div class="row mb-3">
+                        <div class="col-6">
+                            <strong>Invoice #:</strong> {{ sale.invoice_number }}
+                        </div>
+                        <div class="col-6 text-end">
+                            <strong>Date:</strong> {{ sale.sale_date|date:"M d, Y H:i" }}
+                        </div>
+                    </div>
+
+                    {% if sale.customer %}
+                    <div class="mb-3">
+                        <strong>Customer:</strong> {{ sale.customer.name }}<br>
+                        {% if sale.customer.phone %}
+                        <small class="text-muted">Phone: {{ sale.customer.phone }}</small>
+                        {% endif %}
+                    </div>
+                    {% elif sale.customer_name %}
+                    <div class="mb-3">
+                        <strong>Customer:</strong> {{ sale.customer_name }}
+                    </div>
+                    {% endif %}
+
+                    <hr>
+
+                    <!-- Items Table -->
+                    <div class="table-responsive mb-3">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Item</th>
+                                    <th class="text-center">Qty</th>
+                                    <th class="text-end">Price</th>
+                                    <th class="text-end">Total</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in sale_items %}
+                                <tr>
+                                    <td>
+                                        {{ item.product.name }}
+                                        {% if item.discount > 0 %}
+                                        <br><small class="text-muted">Discount: GH₵ {{ item.discount|floatformat:2 }}</small>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-center">{{ item.quantity }} {{ item.product.unit }}</td>
+                                    <td class="text-end">GH₵ {{ item.unit_price|default:0|floatformat:2 }}</td>
+                                    <td class="text-end">GH₵ {{ item.line_total|default:0|floatformat:2 }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <hr>
+
+                    <!-- Totals -->
+                    <div class="row">
+                        <div class="col-8 text-end"><strong>Subtotal:</strong></div>
+                        <div class="col-4 text-end">GH₵ {{ subtotal|floatformat:2 }}</div>
+                    </div>
+                    {% if discount > 0 %}
+                    <div class="row">
+                        <div class="col-8 text-end"><strong>Discount:</strong></div>
+                        <div class="col-4 text-end text-danger">-GH₵ {{ discount|floatformat:2 }}</div>
+                    </div>
+                    {% endif %}
+                    {% if vat > 0 %}
+                    <div class="row">
+                        <div class="col-8 text-end"><strong>VAT:</strong></div>
+                        <div class="col-4 text-end">GH₵ {{ vat|floatformat:2 }}</div>
+                    </div>
+                    {% endif %}
+                    <div class="row mt-2">
+                        <div class="col-8 text-end"><h5><strong>Total:</strong></h5></div>
+                        <div class="col-4 text-end"><h5><strong>GH₵ {{ total|floatformat:2 }}</strong></h5></div>
+                    </div>
+                    <div class="row mt-2">
+                        <div class="col-8 text-end"><strong>Amount Paid:</strong></div>
+                        <div class="col-4 text-end">GH₵ {{ amount_paid|floatformat:2 }}</div>
+                    </div>
+                    <div class="row">
+                        <div class="col-8 text-end"><strong>Balance:</strong></div>
+                        <div class="col-4 text-end">GH₵ {{ balance|floatformat:2 }}</div>
+                    </div>
+
+                    <div class="row mt-3">
+                        <div class="col-12">
+                            <strong>Payment Method:</strong> {{ sale.get_payment_method_display }}
+                        </div>
+                    </div>
+
+                    {% if sale.notes %}
+                    <hr>
+                    <div class="row">
+                        <div class="col-12">
+                            <strong>Notes:</strong><br>
+                            <small class="text-muted">{{ sale.notes }}</small>
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <hr class="my-4">
+
+                    <!-- Footer -->
+                    <div class="text-center">
+                        <p class="text-muted mb-1">Thank you for your business!</p>
+                        <p class="text-muted small">Receipt generated on {{ sale.sale_date|date:"M d, Y H:i" }}</p>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="d-flex justify-content-center gap-2 mt-4">
+                        <button onclick="window.print()" class="btn btn-primary">
+                            <i class="fas fa-print me-2"></i>Print Receipt
+                        </button>
+                        <a href="{% url 'receipt_pdf' sale.id %}" class="btn btn-success">
+                            <i class="fas fa-file-pdf me-2"></i>Download PDF
+                        </a>
+                        <a href="{% url 'view_invoice' sale.id %}" class="btn btn-secondary">
+                            <i class="fas fa-arrow-left me-2"></i>Back to Invoice
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+@media print {
+    .btn, .d-flex {
+        display: none !important;
+    }
+    .card {
+        border: none !important;
+        box-shadow: none !important;
+    }
+}
+</style>
+{% endblock %}

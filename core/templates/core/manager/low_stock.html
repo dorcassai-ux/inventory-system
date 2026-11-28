@@ -1,0 +1,137 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Low Stock - Manager - Inventory Management System{% endblock %}
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Manager{% endblock %}
+{% block role_styles %}
+<style>:root { --role-primary: #1b5e20; --role-accent: #4dd0e1; --role-primary-rgb: 27, 94, 32; }</style>
+{% endblock %}
+{% block sidebar_title %}Store Manager{% endblock %}
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-exclamation-triangle me-2"></i>Low Stock</h2>
+        <div>
+            <span class="badge bg-danger me-2">Critical: {{ critical_items|length }}</span>
+            <span class="badge bg-warning me-2">Warning: {{ warning_items|length }}</span>
+            <span class="badge bg-info me-2">Notice: {{ notice_items|length }}</span>
+            <span class="badge bg-success">OK: {{ ok_items|length }}</span>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header bg-light">
+            <h5 class="mb-0"><i class="fas fa-filter me-2"></i>Filters</h5>
+        </div>
+        <div class="card-body">
+            <form method="get" class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label">Search</label>
+                    <input type="text" name="search" class="form-control" placeholder="Product name, SKU, barcode" value="{{ search }}">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Category</label>
+                    <select name="category" class="form-select">
+                        <option value="">All Categories</option>
+                        {% for cat in categories %}
+                        <option value="{{ cat.id }}" {% if selected_category == cat.id|stringformat:"s" %}selected{% endif %}>{{ cat.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Supplier</label>
+                    <select name="supplier" class="form-select">
+                        <option value="">All Suppliers</option>
+                        {% for sup in suppliers %}
+                        <option value="{{ sup.id }}" {% if selected_supplier == sup.id|stringformat:"s" %}selected{% endif %}>{{ sup.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Urgency</label>
+                    <select name="urgency" class="form-select">
+                        <option value="">All</option>
+                        <option value="critical" {% if urgency_filter == 'critical' %}selected{% endif %}>Critical</option>
+                        <option value="warning" {% if urgency_filter == 'warning' %}selected{% endif %}>Warning</option>
+                        <option value="notice" {% if urgency_filter == 'notice' %}selected{% endif %}>Notice</option>
+                        <option value="ok" {% if urgency_filter == 'ok' %}selected{% endif %}>OK</option>
+                    </select>
+                </div>
+                <div class="col-md-3 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary me-2"><i class="fas fa-search me-1"></i>Apply Filters</button>
+                    <a href="{% url 'manager_low_stock' %}" class="btn btn-secondary"><i class="fas fa-times me-1"></i>Clear</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header bg-light d-flex justify-content-between align-items-center">
+            <h5 class="mb-0"><i class="fas fa-boxes me-2"></i>Low Stock Products ({{ page_obj.paginator.count }} items)</h5>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Product</th>
+                            <th>Category</th>
+                            <th class="text-end">Total stock (Base)</th>
+                            <th class="text-end">Total stock (Bulk)</th>
+                            <th class="text-end">Min (Base)</th>
+                            <th class="text-end">Min (Bulk)</th>
+                            <th>Urgency</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in low_stock_products %}
+                        <tr class="{% if item.urgency == 'critical' %}table-danger{% elif item.urgency == 'warning' %}table-warning{% endif %}">
+                            <td><strong>{{ item.product.name }}</strong>{% if item.product.sku %}<br><small class="text-muted">SKU: {{ item.product.sku }}</small>{% endif %}</td>
+                            <td>{{ item.product.category.name|default:"—" }}</td>
+                            <td class="text-end"><span class="badge bg-{% if item.is_base_below_min %}danger{% elif item.current_stock == 0 %}danger{% else %}info{% endif %}">{{ item.total_stock_base|floatformat:0 }} {{ item.product.retail_unit }}</span></td>
+                            <td class="text-end"><span class="badge bg-secondary">{{ item.total_stock_bulk|floatformat:2 }} {{ item.product.bulk_unit }}</span></td>
+                            <td class="text-end">{{ item.min_base|floatformat:0|default:"—" }} {{ item.product.retail_unit }}</td>
+                            <td class="text-end">{{ item.min_bulk|floatformat:2|default:"—" }} {{ item.product.bulk_unit }}</td>
+                            <td>
+                                {% if item.urgency == 'ok' %}
+                                <span class="badge bg-success">OK</span>
+                                {% else %}
+                                <span class="badge bg-{% if item.urgency == 'critical' %}danger{% elif item.urgency == 'warning' %}warning{% else %}info{% endif %}">{{ item.urgency|title }}</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if can_create_po %}
+                                <a href="{% url order_po_url_name %}{% if item.product.supplier_id %}?supplier={{ item.product.supplier_id }}{% endif %}" class="btn btn-outline-success btn-sm me-1" title="Create Purchase Order"><i class="fas fa-shopping-cart"></i> Order</a>
+                                {% endif %}
+                                <a href="{% url 'product_location_stock' item.product.id %}" class="btn btn-outline-info btn-sm" title="View stock by location"><i class="fas fa-map-marker-alt"></i> View Locations</a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="8" class="text-center text-muted py-4"><i class="fas fa-check-circle fa-3x mb-3 d-block"></i>No low stock items found.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if page_obj.has_other_pages %}
+            <nav class="mt-4">
+                <ul class="pagination justify-content-center mb-0">
+                    {% if page_obj.has_previous %}
+                    <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if search %}&search={{ search }}{% endif %}{% if selected_category %}&category={{ selected_category }}{% endif %}{% if selected_supplier %}&supplier={{ selected_supplier }}{% endif %}{% if urgency_filter %}&urgency={{ urgency_filter }}{% endif %}">Previous</a></li>
+                    {% endif %}
+                    <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
+                    {% if page_obj.has_next %}
+                    <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}{% if search %}&search={{ search }}{% endif %}{% if selected_category %}&category={{ selected_category }}{% endif %}{% if selected_supplier %}&supplier={{ selected_supplier }}{% endif %}{% if urgency_filter %}&urgency={{ urgency_filter }}{% endif %}">Next</a></li>
+                    {% endif %}
+                </ul>
+            </nav>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

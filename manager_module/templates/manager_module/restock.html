@@ -1,0 +1,125 @@
+{% extends 'base.html' %}
+{% block title %}Restock - Manager{% endblock %}
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Manager{% endblock %}
+{% block role_styles %}
+<style>:root { --role-primary: #1b5e20; --role-accent: #4dd0e1; --role-primary-rgb: 27, 94, 32; }</style>
+{% endblock %}
+{% block sidebar_title %}Store Manager{% endblock %}
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+        <div>
+            <h2 class="mb-1"><i class="fas fa-truck-loading me-2"></i>Restock</h2>
+            <p class="text-muted mb-0 small">See what is low and what to buy — then receive stock when goods arrive.</p>
+        </div>
+        <a href="{% url 'mm_direct_stock_receiving' %}" class="btn btn-primary"><i class="fas fa-dolly me-1"></i>Receive stock</a>
+    </div>
+
+    <ul class="nav nav-tabs mb-3">
+        <li class="nav-item"><a class="nav-link {% if tab != 'reorder' %}active{% endif %}" href="?tab=alerts">Low stock alerts <span class="badge bg-danger ms-1">{{ critical_items|length }}</span></a></li>
+        <li class="nav-item"><a class="nav-link {% if tab == 'reorder' %}active{% endif %}" href="?tab=reorder">What to buy <span class="badge bg-warning text-dark ms-1">{{ reorder_counts.reorder|default:0 }}</span></a></li>
+    </ul>
+
+    {% if tab != 'reorder' %}
+    <div class="d-flex gap-2 mb-3 flex-wrap">
+        <span class="badge bg-danger">Critical: {{ critical_items|length }}</span>
+        <span class="badge bg-warning text-dark">Warning: {{ warning_items|length }}</span>
+    </div>
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-2 align-items-end">
+                <input type="hidden" name="tab" value="alerts">
+                <div class="col-md-3"><label class="form-label small">Search</label><input type="text" name="search" class="form-control" value="{{ search }}" placeholder="Name, SKU…"></div>
+                <div class="col-md-2"><label class="form-label small">Category</label>
+                    <select name="category" class="form-select"><option value="">All</option>{% for cat in categories %}<option value="{{ cat.id }}" {% if selected_category == cat.id|stringformat:"s" %}selected{% endif %}>{{ cat.name }}</option>{% endfor %}</select>
+                </div>
+                <div class="col-md-2"><label class="form-label small">Urgency</label>
+                    <select name="urgency" class="form-select">
+                        <option value="">All low</option>
+                        <option value="critical" {% if urgency_filter == 'critical' %}selected{% endif %}>Critical</option>
+                        <option value="warning" {% if urgency_filter == 'warning' %}selected{% endif %}>Warning</option>
+                    </select>
+                </div>
+                <div class="col-md-2"><button type="submit" class="btn btn-primary w-100">Filter</button></div>
+            </form>
+        </div>
+    </div>
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead class="table-light"><tr><th>Product</th><th class="text-end">On hand</th><th class="text-end">Minimum</th><th>Urgency</th><th></th></tr></thead>
+                <tbody>
+                {% for item in low_stock_products %}
+                {% if item.urgency != 'ok' %}
+                <tr class="{% if item.urgency == 'critical' %}table-danger{% elif item.urgency == 'warning' %}table-warning{% endif %}">
+                    <td><strong>{{ item.product.name }}</strong></td>
+                    <td class="text-end">{{ item.total_stock_base|floatformat:0 }} {{ item.product.retail_unit }}</td>
+                    <td class="text-end">{{ item.min_base|floatformat:0|default:"—" }}</td>
+                    <td><span class="badge bg-{% if item.urgency == 'critical' %}danger{% else %}warning text-dark{% endif %}">{{ item.urgency|title }}</span></td>
+                    <td><a href="{% url 'mm_direct_stock_receiving' %}?product={{ item.product.id }}" class="btn btn-sm btn-outline-primary">Receive</a></td>
+                </tr>
+                {% endif %}
+                {% empty %}
+                <tr><td colspan="5" class="text-center text-muted py-4">No low stock items. Stock levels look good.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if page_obj.has_other_pages %}
+        <div class="card-footer"><nav><ul class="pagination mb-0 justify-content-center">
+            {% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?tab=alerts&page={{ page_obj.previous_page_number }}">Previous</a></li>{% endif %}
+            <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
+            {% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?tab=alerts&page={{ page_obj.next_page_number }}">Next</a></li>{% endif %}
+        </ul></nav></div>
+        {% endif %}
+    </div>
+    {% else %}
+    <div class="row g-3 mb-4">
+        <div class="col-md-3"><div class="card border-danger"><div class="card-body py-3"><div class="text-muted small">Out of stock</div><div class="h4 mb-0 text-danger">{{ reorder_counts.out|default:0 }}</div></div></div></div>
+        <div class="col-md-3"><div class="card border-warning"><div class="card-body py-3"><div class="text-muted small">Needs reorder</div><div class="h4 mb-0 text-warning">{{ reorder_counts.reorder|default:0 }}</div></div></div></div>
+        <div class="col-md-3"><div class="card"><div class="card-body py-3"><div class="text-muted small">Est. cost</div><div class="h4 mb-0">GH₵ {{ total_est|floatformat:2 }}</div></div></div></div>
+    </div>
+    <div class="card mb-3"><div class="card-body">
+        <form method="get" class="row g-2 align-items-end">
+            <input type="hidden" name="tab" value="reorder">
+            <div class="col-md-4"><label class="form-label small">Search</label><input type="text" name="search" class="form-control" value="{{ search }}"></div>
+            <div class="col-md-3"><label class="form-label small">Supplier</label>
+                <select name="supplier" class="form-select"><option value="">All</option>{% for s in suppliers %}<option value="{{ s.id }}" {% if selected_supplier == s.id|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select>
+            </div>
+            <div class="col-md-3"><label class="form-label small">View</label>
+                <select name="view" class="form-select">
+                    <option value="needs" {% if not show_all %}selected{% endif %}>Needs reorder only</option>
+                    <option value="all" {% if show_all %}selected{% endif %}>All products</option>
+                </select>
+            </div>
+            <div class="col-md-2"><button type="submit" class="btn btn-primary w-100">Apply</button></div>
+        </form>
+    </div></div>
+    <div class="card"><div class="table-responsive"><table class="table table-hover mb-0">
+        <thead class="table-light"><tr><th>Status</th><th>Product</th><th>On hand</th><th>Suggested order</th><th>Est. cost</th><th>Supplier</th><th></th></tr></thead>
+        <tbody>
+        {% for item in reorder_items %}
+        {% if show_all or item.needs_reorder %}
+        <tr>
+            <td>{% if item.status == 'out' %}<span class="badge bg-danger">Out</span>{% elif item.status == 'reorder' %}<span class="badge bg-warning text-dark">Reorder</span>{% elif item.status == 'unset' %}<span class="badge bg-secondary">Unset</span>{% else %}<span class="badge bg-success">OK</span>{% endif %}</td>
+            <td><strong>{{ item.product.name }}</strong></td>
+            <td>{{ item.bulk_on_hand|floatformat:2 }} {{ item.product.bulk_unit|default:"box" }}</td>
+            <td>{% if item.suggested_qty %}<strong>{{ item.suggested_qty|floatformat:2 }}</strong> {{ item.product.bulk_unit|default:"box" }}{% else %}—{% endif %}</td>
+            <td>{% if item.est_cost %}GH₵ {{ item.est_cost|floatformat:2 }}{% else %}—{% endif %}</td>
+            <td>{{ item.product.supplier.name|default:"—" }}</td>
+            <td><a href="{% url 'mm_product_edit' item.product.id %}" class="btn btn-sm btn-outline-secondary">Edit levels</a></td>
+        </tr>
+        {% endif %}
+        {% empty %}
+        <tr><td colspan="7" class="text-center text-muted py-4">No products match. Set reorder levels on products under Products → Edit.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table></div></div>
+    {% endif %}
+</div>
+{% endblock %}

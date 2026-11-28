@@ -1,0 +1,88 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Products - Manager - Inventory Management System{% endblock %}
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Manager{% endblock %}
+{% block role_styles %}
+<style>:root { --role-primary: #1b5e20; --role-accent: #4dd0e1; --role-primary-rgb: 27, 94, 32; }</style>
+{% endblock %}
+{% block sidebar_title %}Store Manager{% endblock %}
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <h2 class="mb-0"><i class="fas fa-box me-2"></i>Product Management</h2>
+        <a href="{% url 'mm_product_create' %}" class="btn btn-primary"><i class="fas fa-plus me-2"></i>Add Product</a>
+    </div>
+
+    <div class="card mb-4 no-print">
+        <div class="card-body">
+            <form method="get" class="row g-2 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label small">Search</label>
+                    <input type="text" name="search" class="form-control" placeholder="Name, SKU, barcode..." value="{{ search }}">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small">Category</label>
+                    <select name="category" class="form-select">
+                        <option value="">All</option>
+                        {% for c in categories %}
+                        <option value="{{ c.id }}" {% if selected_category == c.id %}selected{% endif %}>{{ c.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-search me-1"></i>Search</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">Products ({{ products|length }})</h5>
+            <span class="no-print">
+                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="window.print();"><i class="fas fa-print me-1"></i>Print</button>
+            </span>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Name</th>
+                            <th>SKU</th>
+                            <th>Category</th>
+                            <th class="text-end">Cost</th>
+                            <th class="text-end">Retail</th>
+                            <th class="text-end">Stock</th>
+                            <th class="no-print">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in products %}
+                        <tr>
+                            <td><strong>{{ p.name }}</strong></td>
+                            <td>{{ p.sku|default:"—" }}</td>
+                            <td>{{ p.category.name|default:"—" }}</td>
+                            <td class="text-end">GH₵ {{ p.cost_price|floatformat:2 }}</td>
+                            <td class="text-end">GH₵ {{ p.retail_price|floatformat:2 }}</td>
+                            <td class="text-end">{{ p.current_stock|floatformat:0 }} {{ p.get_retail_unit_display }}</td>
+                            <td class="no-print">
+                                <a href="{% url 'mm_product_edit' p.id %}" class="btn btn-sm btn-outline-primary"><i class="fas fa-edit"></i></a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="7" class="text-center text-muted py-4">No products found. <a href="{% url 'mm_product_create' %}">Add your first product</a>.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

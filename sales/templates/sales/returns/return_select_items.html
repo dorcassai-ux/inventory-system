@@ -1,0 +1,404 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Select Items to Return - Inventory Management System{% endblock %}
+
+{% block role_name %}sales{% endblock %}
+{% block role_display %}Salesperson{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #0277bd;
+    --role-accent: #ff7043;
+    --role-primary-rgb: 2, 119, 189;
+}
+.cursor-pointer {
+    cursor: pointer;
+}
+.cursor-not-allowed {
+    cursor: not-allowed;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Salesperson{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_sales.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-undo me-2"></i>Select Items to Return</h2>
+        <a href="{% url 'return_start' %}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Back
+        </a>
+    </div>
+
+    <div class="row">
+        <div class="col-md-12">
+            <div class="card mb-4">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0">Original Sale Details</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <p><strong>Invoice #:</strong> {{ sale.invoice_number }}</p>
+                            <p><strong>Date:</strong> {{ sale.sale_date|date:"M d, Y H:i" }}</p>
+                            <p><strong>Total:</strong> GH₵ {{ sale.total_amount|floatformat:2 }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <p><strong>Customer:</strong> 
+                                {% if sale.customer %}{{ sale.customer.name }}{% elif sale.customer_name %}{{ sale.customer_name }}{% else %}Walk-in{% endif %}
+                            </p>
+                            <p><strong>Payment Method:</strong> {{ sale.get_payment_method_display }}</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <form method="post">
+                {% csrf_token %}
+                <div class="card">
+                    <div class="card-header bg-warning text-white">
+                        <h5 class="mb-0">Select Items to Return</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <label class="form-label"><strong>Primary Reason for Return</strong> <span class="text-danger">*</span></label>
+                            <select class="form-select" name="primary_reason" required>
+                                <option value="">-- Select Reason --</option>
+                                <option value="QUALITY_ISSUE">Quality Issue - Item spoiled/damaged/expired</option>
+                                <option value="WRONG_ITEM">Wrong Item - Customer received wrong product</option>
+                                <option value="PRICE_ERROR">Price Error - Charged incorrect price</option>
+                                <option value="CUSTOMER_ERROR">Customer Error - Bought wrong item</option>
+                                <option value="STORE_ERROR">Store Error - Staff scanning mistake</option>
+                                <option value="EXCHANGE">Exchange - Want different item</option>
+                                <option value="RECALL">Recall - Manufacturer recall</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Additional Reason Codes (Optional)</label>
+                            <div class="row">
+                                {% for reason_code in reason_codes %}
+                                <div class="col-md-6 mb-2">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" name="reason_codes" value="{{ reason_code.id }}" id="reason_{{ reason_code.id }}">
+                                        <label class="form-check-label" for="reason_{{ reason_code.id }}">
+                                            {{ reason_code.get_code_display }}
+                                        </label>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Notes</label>
+                            <textarea class="form-control" name="notes" rows="3" placeholder="Additional notes about this return..."></textarea>
+                        </div>
+
+                        <hr>
+
+                        <h6 class="mb-3">Items from Original Sale</h6>
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th width="50">Select</th>
+                                        <th>Product</th>
+                                        <th class="text-center">Original Qty</th>
+                                        <th class="text-center">Already Returned</th>
+                                        <th class="text-center">Available to Return</th>
+                                        <th class="text-center">Return Qty</th>
+                                        <th>Reason</th>
+                                        <th>Condition</th>
+                                        <th class="text-end">Unit Price</th>
+                                        <th class="text-end">Refund</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for item_data in sale_items_with_remaining %}
+                                    {% with item=item_data.item already_returned_qty=item_data.already_returned remaining_qty=item_data.remaining %}
+                                    <tr>
+                                        <td>
+                                            <input type="checkbox" 
+                                                   class="form-check-input item-checkbox" 
+                                                   name="items" 
+                                                   value="{{ item.id }}" 
+                                                   id="item_{{ item.id }}"
+                                                   data-item-id="{{ item.id }}"
+                                                   {% if remaining_qty <= 0 %}disabled title="No quantity available to return"{% endif %}>
+                                        </td>
+                                        <td>
+                                            <label for="item_{{ item.id }}" class="{% if remaining_qty > 0 %}cursor-pointer{% else %}cursor-not-allowed{% endif %}">
+                                                <strong>{{ item.product.name }}</strong>
+                                            </label>
+                                        </td>
+                                        <td class="text-center">{{ item.quantity }} {{ item.product.unit }}</td>
+                                        <td class="text-center">
+                                            <span class="badge bg-{% if already_returned_qty > 0 %}warning{% else %}secondary{% endif %}">
+                                                {{ already_returned_qty|floatformat:3 }} {{ item.product.unit }}
+                                            </span>
+                                        </td>
+                                        <td class="text-center">
+                                            <span class="badge bg-{% if remaining_qty > 0 %}success{% else %}danger{% endif %}">
+                                                {{ remaining_qty|floatformat:3 }} {{ item.product.unit }}
+                                            </span>
+                                        </td>
+                                        <td class="text-center">
+                                            <input type="number" 
+                                                   class="form-control form-control-sm return-qty" 
+                                                   name="quantity_{{ item.id }}" 
+                                                   value="{% if remaining_qty > 0 %}{{ remaining_qty|floatformat:3 }}{% else %}0{% endif %}" 
+                                                   min="0.001" 
+                                                   max="{{ remaining_qty|floatformat:3 }}" 
+                                                   step="0.001"
+                                                   id="qty_{{ item.id }}"
+                                                   data-item-id="{{ item.id }}"
+                                                   data-unit-price="{{ item.unit_price|floatformat:2 }}"
+                                                   data-discount="{{ item.discount|floatformat:2 }}"
+                                                   data-original-qty="{{ item.quantity }}"
+                                                   data-already-returned="{{ already_returned_qty|floatformat:3 }}"
+                                                   data-remaining-qty="{{ remaining_qty|floatformat:3 }}"
+                                                   disabled>
+                                        </td>
+                                        <td>
+                                            <select class="form-select form-select-sm item-reason" 
+                                                    name="reason_{{ item.id }}" 
+                                                    id="reason_item_{{ item.id }}"
+                                                    data-item-id="{{ item.id }}"
+                                                    disabled>
+                                                <option value="QUALITY_ISSUE">Quality Issue</option>
+                                                <option value="WRONG_ITEM">Wrong Item</option>
+                                                <option value="PRICE_ERROR">Price Error</option>
+                                                <option value="CUSTOMER_ERROR">Customer Error</option>
+                                                <option value="STORE_ERROR">Store Error</option>
+                                                <option value="EXCHANGE">Exchange</option>
+                                                <option value="RECALL">Recall</option>
+                                            </select>
+                                        </td>
+                                        <td>
+                                            <select class="form-select form-select-sm item-condition" 
+                                                    name="condition_{{ item.id }}" 
+                                                    id="condition_{{ item.id }}"
+                                                    data-item-id="{{ item.id }}"
+                                                    disabled>
+                                                <option value="new">New/Unopened</option>
+                                                <option value="opened">Opened/Used</option>
+                                                <option value="damaged">Damaged</option>
+                                                <option value="defective">Defective</option>
+                                                <option value="expired">Expired</option>
+                                            </select>
+                                        </td>
+                                        <td>
+                                            <span id="inventory_action_{{ item.id }}" class="badge bg-secondary">-</span>
+                                        </td>
+                                        <td class="text-end">GH₵ {{ item.unit_price|floatformat:2 }}</td>
+                                        <td class="text-end">
+                                            <strong id="refund_{{ item.id }}">GH₵ 0.00</strong>
+                                        </td>
+                                    </tr>
+                                    {% endwith %}
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="mt-3">
+                            <div class="alert alert-info">
+                                <div class="d-flex justify-content-between">
+                                    <span><strong>Total Refund:</strong></span>
+                                    <span><strong id="totalRefund">GH₵ 0.00</strong></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card-footer">
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-success btn-lg">
+                                <i class="fas fa-arrow-right me-2"></i>Continue to Process Return
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+// Auto-detect condition based on reason
+function autoDetectCondition(reason) {
+    const reasonMap = {
+        'WRONG_ITEM': 'new',
+        'PRICE_ERROR': 'new',
+        'CUSTOMER_ERROR': 'new',
+        'STORE_ERROR': 'new',
+        'EXCHANGE': 'new',
+        'QUALITY_ISSUE': 'defective',
+        'RECALL': 'defective',
+    };
+    return reasonMap[reason] || 'opened';
+}
+
+function toggleItemRow(itemId) {
+    const checkbox = document.getElementById('item_' + itemId);
+    const qtyInput = document.getElementById('qty_' + itemId);
+    const reasonSelect = document.getElementById('reason_item_' + itemId);
+    const conditionSelect = document.getElementById('condition_' + itemId);
+    
+    if (checkbox.checked) {
+        qtyInput.disabled = false;
+        reasonSelect.disabled = false;
+        conditionSelect.disabled = false;
+        
+        // Set initial condition if reason is already selected
+        if (reasonSelect.value) {
+            const autoCondition = autoDetectCondition(reasonSelect.value);
+            conditionSelect.value = autoCondition;
+        }
+        
+        updateInventoryAction(itemId);
+        const unitPrice = parseFloat(qtyInput.getAttribute('data-unit-price')) || 0;
+        const discount = parseFloat(qtyInput.getAttribute('data-discount')) || 0;
+        const originalQty = parseFloat(qtyInput.getAttribute('data-original-qty')) || 1;
+        const remainingQty = parseFloat(qtyInput.getAttribute('data-remaining-qty')) || 0;
+        
+        // Validate quantity doesn't exceed remaining
+        const inputQty = parseFloat(qtyInput.value) || 0;
+        if (inputQty > remainingQty) {
+            qtyInput.value = remainingQty.toFixed(3);
+            alert(`Cannot return more than ${remainingQty.toFixed(3)} units. Only ${remainingQty.toFixed(3)} available to return.`);
+        }
+        
+        calculateRefund(itemId, unitPrice, discount, originalQty);
+    } else {
+        qtyInput.disabled = true;
+        reasonSelect.disabled = true;
+        conditionSelect.disabled = true;
+        document.getElementById('refund_' + itemId).textContent = 'GH₵ 0.00';
+        document.getElementById('inventory_action_' + itemId).textContent = '-';
+        document.getElementById('inventory_action_' + itemId).className = 'badge bg-secondary';
+        calculateTotalRefund();
+        updateInventorySummary();
+    }
+}
+
+function updateInventoryAction(itemId) {
+    const conditionSelect = document.getElementById('condition_' + itemId);
+    const actionBadge = document.getElementById('inventory_action_' + itemId);
+    const condition = conditionSelect.value;
+    
+    // Restockable conditions
+    if (condition === 'new') {
+        actionBadge.textContent = 'Restock';
+        actionBadge.className = 'badge bg-success';
+    } else if (condition === 'opened') {
+        actionBadge.textContent = 'Inspect';
+        actionBadge.className = 'badge bg-warning';
+    } else {
+        // Non-restockable: damaged, defective, expired
+        actionBadge.textContent = 'Waste';
+        actionBadge.className = 'badge bg-danger';
+    }
+    
+    updateInventorySummary();
+}
+
+function updateInventorySummary() {
+    let restockCount = 0;
+    let wasteCount = 0;
+    
+    document.querySelectorAll('.item-checkbox:checked').forEach(checkbox => {
+        const itemId = checkbox.value;
+        const conditionSelect = document.getElementById('condition_' + itemId);
+        if (conditionSelect && conditionSelect.value === 'new') {
+            restockCount++;
+        } else if (conditionSelect && ['damaged', 'defective', 'expired'].includes(conditionSelect.value)) {
+            wasteCount++;
+        }
+    });
+    
+    document.getElementById('restockCount').textContent = restockCount;
+    document.getElementById('wasteCount').textContent = wasteCount;
+}
+
+function calculateRefund(itemId, unitPrice, discount, originalQty) {
+    const qtyInput = document.getElementById('qty_' + itemId);
+    const returnQty = parseFloat(qtyInput.value) || 0;
+    const refund = (unitPrice * returnQty) - (discount * (returnQty / originalQty));
+    document.getElementById('refund_' + itemId).textContent = 'GH₵ ' + Math.max(0, refund).toFixed(2);
+    calculateTotalRefund();
+    updateInventorySummary();
+}
+
+function calculateTotalRefund() {
+    let total = 0;
+    document.querySelectorAll('.item-checkbox:checked').forEach(checkbox => {
+        const itemId = checkbox.value;
+        const refundText = document.getElementById('refund_' + itemId).textContent;
+        const refund = parseFloat(refundText.replace('GH₵ ', '')) || 0;
+        total += refund;
+    });
+    document.getElementById('totalRefund').textContent = 'GH₵ ' + total.toFixed(2);
+}
+
+// Initialize event listeners
+(function() {
+    // Checkbox change handlers
+    document.querySelectorAll('.item-checkbox').forEach(checkbox => {
+        checkbox.addEventListener('change', function() {
+            const itemId = this.getAttribute('data-item-id');
+            toggleItemRow(parseInt(itemId));
+        });
+    });
+    
+    // Quantity input change handlers
+    document.querySelectorAll('.return-qty').forEach(input => {
+        input.addEventListener('change', function() {
+            // Validate quantity doesn't exceed remaining
+            const remainingQty = parseFloat(this.getAttribute('data-remaining-qty')) || 0;
+            const inputQty = parseFloat(this.value) || 0;
+            
+            if (inputQty > remainingQty) {
+                this.value = remainingQty.toFixed(3);
+                alert(`Cannot return more than ${remainingQty.toFixed(3)} units. Only ${remainingQty.toFixed(3)} available to return.`);
+                return;
+            }
+            
+            const itemId = parseInt(this.getAttribute('data-item-id'));
+            const unitPrice = parseFloat(this.getAttribute('data-unit-price')) || 0;
+            const discount = parseFloat(this.getAttribute('data-discount')) || 0;
+            const originalQty = parseFloat(this.getAttribute('data-original-qty')) || 1;
+            calculateRefund(itemId, unitPrice, discount, originalQty);
+        });
+    });
+    
+    // Condition select change handlers
+    document.querySelectorAll('.item-condition').forEach(select => {
+        select.addEventListener('change', function() {
+            const itemId = parseInt(this.getAttribute('data-item-id'));
+            updateInventoryAction(itemId);
+        });
+    });
+    
+    // Reason select change handlers (for auto-detecting condition)
+    document.querySelectorAll('.item-reason').forEach(select => {
+        select.addEventListener('change', function() {
+            const itemId = parseInt(this.getAttribute('data-item-id'));
+            const conditionSelect = document.getElementById('condition_' + itemId);
+            if (conditionSelect) {
+                const autoCondition = autoDetectCondition(this.value);
+                conditionSelect.value = autoCondition;
+                updateInventoryAction(itemId);
+            }
+        });
+    });
+})();
+</script>
+{% endblock %}

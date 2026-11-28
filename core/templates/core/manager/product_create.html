@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Add Product - Manager - Inventory Management System{% endblock %}
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Manager{% endblock %}
+{% block role_styles %}
+<style>:root { --role-primary: #1b5e20; --role-accent: #4dd0e1; --role-primary-rgb: 27, 94, 32; }</style>
+{% endblock %}
+{% block sidebar_title %}Store Manager{% endblock %}
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-plus-circle me-2"></i>Add New Product</h2>
+        <a href="{% url 'mm_product_list' %}" class="btn btn-secondary"><i class="fas fa-arrow-left me-2"></i>Back to Products</a>
+    </div>
+
+    <div class="card">
+        <div class="card-header"><h5 class="mb-0">Product Information</h5></div>
+        <div class="card-body">
+            <form method="post">
+                {% csrf_token %}
+                <div class="row g-3">
+                    <div class="col-md-12">{{ form.name.label_tag }}{{ form.name }}{% if form.name.errors %}<div class="text-danger small">{{ form.name.errors }}</div>{% endif %}</div>
+                    <div class="col-md-4">{{ form.sku.label_tag }}{{ form.sku }}{% if form.sku.errors %}<div class="text-danger small">{{ form.sku.errors }}</div>{% endif %}</div>
+                    <div class="col-md-4">{{ form.barcode.label_tag }}{{ form.barcode }}</div>
+                    <div class="col-md-4">{{ form.category.label_tag }}{{ form.category }}{% if form.category.errors %}<div class="text-danger small">{{ form.category.errors }}</div>{% endif %}</div>
+                    <div class="col-md-6">{{ form.subcategory.label_tag }}{{ form.subcategory }}</div>
+                    <div class="col-md-6">{{ form.supplier.label_tag }}{{ form.supplier }}</div>
+                    <div class="col-12">{{ form.description.label_tag }}{{ form.description }}</div>
+                    <div class="col-md-4">{{ form.retail_unit.label_tag }}{{ form.retail_unit }}{% if form.retail_unit.errors %}<div class="text-danger small">{{ form.retail_unit.errors }}</div>{% endif %}</div>
+                    <div class="col-md-4">{{ form.bulk_unit.label_tag }}{{ form.bulk_unit }}{% if form.bulk_unit.errors %}<div class="text-danger small">{{ form.bulk_unit.errors }}</div>{% endif %}</div>
+                    <div class="col-md-4">{{ form.conversion_factor.label_tag }}{{ form.conversion_factor }}{% if form.conversion_factor.errors %}<div class="text-danger small">{{ form.conversion_factor.errors }}</div>{% endif %}</div>
+                    <div class="col-md-4">{{ form.cost_price.label_tag }}{{ form.cost_price }}{% if form.cost_price.errors %}<div class="text-danger small">{{ form.cost_price.errors }}</div>{% endif %}</div>
+                    <div class="col-md-4">{{ form.wholesale_price.label_tag }}{{ form.wholesale_price }}{% if form.wholesale_price.errors %}<div class="text-danger small">{{ form.wholesale_price.errors }}</div>{% endif %}</div>
+                    <div class="col-md-4">{{ form.retail_price.label_tag }}{{ form.retail_price }}{% if form.retail_price.errors %}<div class="text-danger small">{{ form.retail_price.errors }}</div>{% endif %}</div>
+                    <div class="col-md-4">{{ form.current_stock.label_tag }}{{ form.current_stock }}{% if form.current_stock.errors %}<div class="text-danger small">{{ form.current_stock.errors }}</div>{% endif %}</div>
+                    <div class="col-md-4">{{ form.min_stock_level.label_tag }}{{ form.min_stock_level }}</div>
+                    <div class="col-md-4">{{ form.reorder_point.label_tag }}{{ form.reorder_point }}</div>
+                    <div class="col-md-4"><div class="form-check mt-4">{{ form.has_expiry }}<label class="form-check-label">{{ form.has_expiry.label }}</label></div></div>
+                    <div class="col-md-4">{{ form.shelf_life_days.label_tag }}{{ form.shelf_life_days }}</div>
+                    <div class="col-md-4"><div class="form-check mt-4">{{ form.is_active }}<label class="form-check-label">{{ form.is_active.label }}</label></div></div>
+                </div>
+                <hr class="my-4">
+                <button type="submit" class="btn btn-primary"><i class="fas fa-save me-2"></i>Save Product</button>
+                <a href="{% url 'manager_product_list' %}" class="btn btn-secondary">Cancel</a>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

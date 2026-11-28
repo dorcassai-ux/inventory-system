@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Legacy VAT snapshot {{ vat_calc.period_start }} – {{ vat_calc.period_end }}{% endblock %}
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Back Office{% endblock %}
+{% block role_styles %}<style>:root { --role-primary: #4a148c; --role-accent: #a5f3fc; }</style>{% endblock %}
+{% block sidebar_title %}Store Back Office{% endblock %}
+{% block sidebar_menu %}{% include 'core/manager/includes/manager_sidebar.html' %}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <h2><i class="fas fa-file-invoice me-2"></i>Legacy VAT snapshot</h2>
+        <a href="{% url 'vat_returns' %}" class="btn btn-outline-secondary">Back to VAT returns</a>
+    </div>
+
+    <div class="alert alert-info">
+        This record was created from the <strong>New return (legacy)</strong> flow. Totals use the same Tax Management rules as <strong>Calculate VAT</strong> (VAT-like sale taxes and claimable input VAT). For filing-style breakdowns, use <strong>Generate GRA VAT return</strong>.
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-body row">
+            <div class="col-md-4"><strong>Period</strong><p class="mb-0">{{ vat_calc.period_start|date:"M d, Y" }} – {{ vat_calc.period_end|date:"M d, Y" }}</p></div>
+            <div class="col-md-4"><strong>Sales VAT (output VAT-like)</strong><p class="mb-0">GH₵{{ vat_calc.sales_vat|floatformat:2 }}</p></div>
+            <div class="col-md-4"><strong>Purchase VAT (total input)</strong><p class="mb-0">GH₵{{ vat_calc.purchase_vat|floatformat:2 }}</p></div>
+            <div class="col-md-12 mt-3"><strong>Net VAT</strong>
+                <p class="mb-0 fs-5 {% if vat_calc.net_vat >= 0 %}text-success{% else %}text-danger{% endif %}">GH₵{{ vat_calc.net_vat|floatformat:2 }}</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header">Completed sales in period</div>
+        <div class="card-body table-responsive p-0">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr><th>Date</th><th>Invoice</th><th>Business</th><th>Customer</th><th class="text-end">Total</th><th class="text-end">VAT (invoice)</th></tr>
+                </thead>
+                <tbody>
+                    {% for s in sales %}
+                    <tr>
+                        <td>{{ s.sale_date|date:"M d, Y" }}</td>
+                        <td>{{ s.invoice_number }}</td>
+                        <td>{% if s.business %}{{ s.business.name }}{% else %}—{% endif %}</td>
+                        <td>{% if s.customer %}{{ s.customer.name }}{% else %}{{ s.customer_name|default:"—" }}{% endif %}</td>
+                        <td class="text-end">GH₵{{ s.total_amount|floatformat:2 }}</td>
+                        <td class="text-end">GH₵{{ s.vat_amount|floatformat:2 }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6" class="text-center text-muted py-3">No completed sales in this period.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

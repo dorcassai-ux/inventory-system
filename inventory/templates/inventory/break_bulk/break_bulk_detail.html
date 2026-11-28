@@ -1,0 +1,155 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Break-Bulk Transfer {{ transfer.transfer_number }} - Inventory Management System{% endblock %}
+
+{% block role_name %}stock{% endblock %}
+{% block role_display %}Stock Keeper{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #e65100;
+    --role-accent: #c8e6c9;
+    --role-primary-rgb: 230, 81, 0;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Stock Keeper{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_stock.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-exchange-alt me-2"></i>Break-Bulk Transfer: {{ transfer.transfer_number }}</h2>
+        <div>
+            <a href="{% url 'break_bulk_list' %}" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-left me-2"></i>Back to List
+            </a>
+            {% if transfer.status == 'pending' and can_complete %}
+            <form method="post" action="{% url 'break_bulk_complete' transfer.id %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-success" onclick="return confirm('Complete this break-bulk transfer? This will move stock from warehouse to shop floor.');">
+                    <i class="fas fa-check me-2"></i>Complete Transfer
+                </button>
+            </form>
+            {% endif %}
+            {% if transfer.status == 'pending' %}
+            <form method="post" action="{% url 'break_bulk_cancel' transfer.id %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-danger" onclick="return confirm('Cancel this transfer?');">
+                    <i class="fas fa-times me-2"></i>Cancel
+                </button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0">Transfer Information</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <strong>Product:</strong> {{ transfer.product.name }}<br>
+                            <strong>SKU:</strong> {{ transfer.product.sku|default:"N/A" }}<br>
+                            <strong>Barcode:</strong> {{ transfer.product.barcode|default:"N/A" }}
+                        </div>
+                        <div class="col-md-6">
+                            <strong>Status:</strong>
+                            <span class="badge bg-{% if transfer.status == 'completed' %}success{% elif transfer.status == 'pending' %}warning{% elif transfer.status == 'in_progress' %}info{% else %}secondary{% endif %}">
+                                {{ transfer.get_status_display }}
+                            </span><br>
+                            <strong>Requested By:</strong> {{ transfer.requested_by.get_full_name|default:transfer.requested_by.username }}<br>
+                            <strong>Requested At:</strong> {{ transfer.requested_at|date:"M d, Y H:i" }}
+                        </div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <strong>From Location:</strong> {{ transfer.from_location.name }}<br>
+                            <small class="text-muted">{{ transfer.from_location.location_code }} ({{ transfer.from_location.get_location_type_display }})</small>
+                        </div>
+                        <div class="col-md-6">
+                            <strong>To Location:</strong> {{ transfer.to_location.name }}<br>
+                            <small class="text-muted">{{ transfer.to_location.location_code }} ({{ transfer.to_location.get_location_type_display }})</small>
+                        </div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <strong>Quantity (Bulk):</strong><br>
+                            <h4>{{ transfer.quantity_bulk|floatformat:2 }} {{ transfer.product.bulk_unit }}</h4>
+                        </div>
+                        <div class="col-md-4">
+                            <strong>Quantity (Retail):</strong><br>
+                            <h4>{{ transfer.quantity_retail|floatformat:2 }} {{ transfer.product.retail_unit }}</h4>
+                        </div>
+                        <div class="col-md-4">
+                            <strong>Conversion:</strong><br>
+                            <h5>1 {{ transfer.product.bulk_unit }} = {{ transfer.product.conversion_factor }} {{ transfer.product.retail_unit }}</h5>
+                        </div>
+                    </div>
+                    {% if transfer.notes %}
+                    <div class="row">
+                        <div class="col-12">
+                            <strong>Notes:</strong>
+                            <p class="mb-0">{{ transfer.notes }}</p>
+                        </div>
+                    </div>
+                    {% endif %}
+                    {% if transfer.completed_at %}
+                    <div class="row mt-3">
+                        <div class="col-12">
+                            <strong>Completed By:</strong> {{ transfer.completed_by.get_full_name|default:transfer.completed_by.username }}<br>
+                            <strong>Completed At:</strong> {{ transfer.completed_at|date:"M d, Y H:i" }}
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0">Stock Availability</h5>
+                </div>
+                <div class="card-body">
+                    <p><strong>Available at {{ transfer.from_location.name }}:</strong></p>
+                    <ul class="list-unstyled">
+                        <li><strong>Base ({{ transfer.product.retail_unit }}):</strong> {{ available_retail|floatformat:2 }}</li>
+                        <li><strong>Bulk ({{ transfer.product.bulk_unit }}):</strong> {{ available_bulk|floatformat:2 }}</li>
+                    </ul>
+                    {% if transfer.status == 'pending' %}
+                        {% with transfer_unit=transfer.transfer_unit|default:"bulk" %}
+                        {% if transfer_unit == 'base' %}
+                            {% if available_retail >= transfer.quantity_retail %}
+                            <div class="alert alert-success"><i class="fas fa-check-circle me-2"></i>Sufficient stock (base)</div>
+                            {% else %}
+                            <div class="alert alert-danger">
+                                <i class="fas fa-exclamation-triangle me-2"></i>Insufficient stock. Available: {{ available_retail|floatformat:2 }} {{ transfer.product.retail_unit }}, required: {{ transfer.quantity_retail|floatformat:2 }}
+                            </div>
+                            {% endif %}
+                        {% else %}
+                            {% if available_bulk >= transfer.quantity_bulk %}
+                            <div class="alert alert-success"><i class="fas fa-check-circle me-2"></i>Sufficient stock (bulk)</div>
+                            {% else %}
+                            <div class="alert alert-danger">
+                                <i class="fas fa-exclamation-triangle me-2"></i>Insufficient stock. Available: {{ available_bulk|floatformat:2 }} {{ transfer.product.bulk_unit }}, required: {{ transfer.quantity_bulk|floatformat:2 }}
+                            </div>
+                            {% endif %}
+                        {% endif %}
+                        {% endwith %}
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

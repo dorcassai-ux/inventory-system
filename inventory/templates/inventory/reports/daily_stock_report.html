@@ -1,0 +1,169 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Daily Stock Report - Inventory Management System{% endblock %}
+
+{% block role_name %}stock{% endblock %}
+{% block role_display %}Stock Keeper{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #e65100;
+    --role-accent: #c8e6c9;
+    --role-primary-rgb: 230, 81, 0;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Stock Keeper{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_stock.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 no-print">
+        <h2><i class="fas fa-file-alt me-2"></i>Daily Stock Report</h2>
+        <div>
+            <form method="get" class="d-inline">
+                <input type="date" name="date" value="{{ summary.report_date|date:'Y-m-d' }}" class="form-control d-inline-block" style="width: auto;">
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-search me-2"></i>View Report
+                </button>
+            </form>
+            <a href="?date={{ summary.report_date|date:'Y-m-d' }}&export=csv" class="btn btn-outline-success ms-2"><i class="fas fa-file-csv me-2"></i>Export CSV</a>
+            <button type="button" class="btn btn-outline-secondary ms-2" onclick="window.print();"><i class="fas fa-print me-2"></i>Print</button>
+            <a href="{% url 'dashboard' %}" class="btn btn-secondary ms-2">
+                <i class="fas fa-arrow-left me-2"></i>Back
+            </a>
+        </div>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card bg-primary text-white">
+                <div class="card-body">
+                    <h6 class="card-title">Total Products</h6>
+                    <h4>{{ summary.total_products }}</h4>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-info text-white">
+                <div class="card-body">
+                    <h6 class="card-title">Warehouse Stock</h6>
+                    <h4>{{ summary.total_warehouse_boxes|default:0|floatformat:2 }} boxes</h4>
+                    <small>Value: GH₵ {{ summary.total_warehouse_value|floatformat:2 }}</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-success text-white">
+                <div class="card-body">
+                    <h6 class="card-title">Shelf Stock</h6>
+                    <h4>{{ summary.total_shelf_pieces|default:0|floatformat:0 }} pieces</h4>
+                    <small>Value: GH₵ {{ summary.total_shelf_value|floatformat:2 }}</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-warning text-white">
+                <div class="card-body">
+                    <h6 class="card-title">Total Inventory Value</h6>
+                    <h4>GH₵ {{ summary.total_inventory_value|floatformat:2 }}</h4>
+                    <small>Low Stock: {{ summary.low_warehouse_count }} warehouse, {{ summary.low_shelf_count }} shelf</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Product Stock Table -->
+    <div class="card">
+        <div class="card-header">
+            <h5 class="mb-0">Product Stock Details - {{ summary.report_date|date:"F d, Y" }}</h5>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-bordered table-hover table-striped">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Product</th>
+                            <th class="text-center">Warehouse Stock</th>
+                            <th class="text-center">Shelf Stock</th>
+                            <th class="text-center">Today's Movements</th>
+                            <th class="text-center">Stock Value</th>
+                            <th class="text-center">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in product_data %}
+                        <tr class="{% if item.is_warehouse_low or item.is_shelf_low %}table-warning{% endif %}">
+                            <td>
+                                <strong>{{ item.product.name }}</strong><br>
+                                <small class="text-muted">
+                                    SKU: {{ item.product.sku|default:"N/A" }} | 
+                                    {{ item.product.category.name }}<br>
+                                    {{ item.product.conversion_factor|floatformat:0 }} {{ item.product.get_retail_unit_display }} = 1 {{ item.product.get_bulk_unit_display }}
+                                </small>
+                            </td>
+                            <td class="text-center">
+                                <strong>{{ item.warehouse_boxes|default:0|floatformat:2 }}</strong> boxes<br>
+                                <small class="text-muted">({{ item.warehouse_pieces|default:0|floatformat:0 }} pieces)</small>
+                            </td>
+                            <td class="text-center">
+                                <strong>{{ item.shelf_pieces|default:0|floatformat:0 }}</strong> pieces<br>
+                                <small class="text-muted">({% if item.shelf_boxes_equiv is not None %}{{ item.shelf_boxes_equiv|floatformat:2 }}{% else %}—{% endif %} boxes equiv.)</small>
+                            </td>
+                            <td class="text-center">
+                                <div class="small">
+                                    <div class="text-success">
+                                        <i class="fas fa-arrow-up"></i> Received: {{ item.today_received|default:0|floatformat:2 }}
+                                    </div>
+                                    <div class="text-info">
+                                        <i class="fas fa-exchange-alt"></i> Break-Bulk: {{ item.today_break_bulk|default:0|floatformat:2 }} boxes
+                                    </div>
+                                    <div class="text-danger">
+                                        <i class="fas fa-arrow-down"></i> Retail: {{ item.today_sales_retail|default:0|floatformat:0 }} pieces
+                                    </div>
+                                    <div class="text-warning">
+                                        <i class="fas fa-arrow-down"></i> Wholesale: {{ item.today_sales_bulk|default:0|floatformat:2 }} boxes
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="text-center">
+                                <strong>GH₵ {{ item.total_value|default:0|floatformat:2 }}</strong><br>
+                                <small class="text-muted">
+                                    Wh: GH₵ {{ item.warehouse_value|default:0|floatformat:2 }}<br>
+                                    Sh: GH₵ {{ item.shelf_value|default:0|floatformat:2 }}
+                                </small>
+                            </td>
+                            <td class="text-center">
+                                {% if item.is_warehouse_low %}
+                                    <span class="badge bg-danger">Low Warehouse</span><br>
+                                {% endif %}
+                                {% if item.is_shelf_low %}
+                                    <span class="badge bg-warning">Low Shelf</span>
+                                {% endif %}
+                                {% if not item.is_warehouse_low and not item.is_shelf_low %}
+                                    <span class="badge bg-success">Healthy</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-4">
+                                <i class="fas fa-inbox fa-3x mb-3"></i>
+                                <p>No products found.</p>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

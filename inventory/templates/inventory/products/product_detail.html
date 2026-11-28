@@ -1,0 +1,365 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load mathfilters %}
+
+{% block title %}{{ product.name }} - Product Details - Inventory Management System{% endblock %}
+
+{% block role_name %}stock{% endblock %}
+{% block role_display %}Stock Keeper{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #e65100;
+    --role-accent: #c8e6c9;
+    --role-primary-rgb: 230, 81, 0;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Stock Keeper{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_stock.html' %}
+{% endblock %}
+
+{% block alerts_list %}
+<div class="alert-item alert-urgent">
+    <div class="d-flex justify-content-between align-items-start">
+        <div>
+            <strong>Critical Low Stock</strong>
+            <p class="mb-0 text-muted small">5 items below critical threshold</p>
+        </div>
+        <small class="text-muted">5 min ago</small>
+    </div>
+</div>
+<div class="alert-item alert-warning">
+    <div class="d-flex justify-content-between align-items-start">
+        <div>
+            <strong>Expiring Products</strong>
+            <p class="mb-0 text-muted small">8 products expiring in 7 days</p>
+        </div>
+        <small class="text-muted">1 hour ago</small>
+    </div>
+</div>
+<div class="alert-item alert-info">
+    <div class="d-flex justify-content-between align-items-start">
+        <div>
+            <strong>Pending Delivery</strong>
+            <p class="mb-0 text-muted small">4 deliveries scheduled today</p>
+        </div>
+        <small class="text-muted">2 hours ago</small>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="mb-1">{{ product.name }}</h2>
+            <p class="text-muted mb-0">
+                <span class="badge bg-{% if product.is_active %}success{% else %}secondary{% endif %} me-2">
+                    {% if product.is_active %}Active{% else %}Archived{% endif %}
+                </span>
+                {% if product.is_low_stock %}
+                    <span class="badge bg-danger">Low Stock</span>
+                {% elif product.retail_stock == 0 %}
+                    <span class="badge bg-warning">Out of Stock</span>
+                {% else %}
+                    <span class="badge bg-success">In Stock</span>
+                {% endif %}
+            </p>
+        </div>
+        <div class="btn-group">
+            <a href="{% url 'product_list' %}" class="btn btn-secondary">
+                <i class="fas fa-arrow-left me-2"></i>Back
+            </a>
+            {% if not is_view_only %}
+            <a href="{% url 'product_edit' product.id %}" class="btn btn-primary">
+                <i class="fas fa-edit me-2"></i>Edit
+            </a>
+            {% if product.is_active %}
+            <button type="button" class="btn btn-danger" onclick="archiveProduct({{ product.id }}, '{{ product.name }}')">
+                <i class="fas fa-archive me-2"></i>Archive
+            </button>
+            {% else %}
+            <button type="button" class="btn btn-success" onclick="restoreProduct({{ product.id }}, '{{ product.name }}')">
+                <i class="fas fa-undo me-2"></i>Restore
+            </button>
+            {% endif %}
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Product Information -->
+        <div class="col-md-8">
+            <div class="card mb-4">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i>Product Information</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <strong>Category:</strong>
+                            <p class="mb-0">{{ product.category.name }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <strong>Subcategory:</strong>
+                            <p class="mb-0">{{ product.subcategory|default:"—" }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <strong>Supplier:</strong>
+                            <p class="mb-0">{{ product.supplier.name|default:"Not assigned" }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <strong>Barcode:</strong>
+                            <p class="mb-0"><code>{{ product.barcode|default:"Not assigned" }}</code></p>
+                        </div>
+                        <div class="col-md-6">
+                            <strong>Unit:</strong>
+                            <p class="mb-0">{{ product.get_unit_display }}</p>
+                        </div>
+                        <div class="col-md-12">
+                            <strong>Description:</strong>
+                            <p class="mb-0">{{ product.description|default:"No description" }}</p>
+                        </div>
+                        {% if product_attributes_display %}
+                        <div class="col-md-12 mt-2">
+                            <strong>Global (category) attributes:</strong>
+                            <ul class="list-unstyled mb-0 mt-1">
+                                {% for name, value in product_attributes_display %}
+                                <li><strong>{{ name }}:</strong> {{ value }}</li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                        {% endif %}
+                        {% if product_custom_attributes_display %}
+                        <div class="col-md-12 mt-2">
+                            <strong>Custom attributes:</strong>
+                            <ul class="list-unstyled mb-0 mt-1">
+                                {% for row in product_custom_attributes_display %}
+                                <li><strong>{{ row.name }}:</strong> {{ row.value }}</li>
+                                {% endfor %}
+                            </ul>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stock Information -->
+            <div class="card mb-4">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0"><i class="fas fa-boxes me-2"></i>Stock Information (View Only - For Reordering)</h5>
+                </div>
+                <div class="card-body">
+                    {% if is_view_only %}
+                    <div class="alert alert-info mb-3">
+                        <i class="fas fa-info-circle me-2"></i>
+                        <strong>View Only:</strong> Stock can only be updated through the Receiving workflow. This view is for reordering purposes only.
+                    </div>
+                    {% endif %}
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <strong>Total Base ({{ product.get_base_unit_display|lower }}):</strong>
+                            <h4 class="text-{% if total_stock_base == 0 %}warning{% elif product.min_shelf_pieces and total_stock_base < product.min_shelf_pieces %}danger{% else %}info{% endif %} mb-0">
+                                {{ total_stock_base|floatformat:0 }} {{ product.get_base_unit_display|lower }}
+                            </h4>
+                            <small class="text-muted">
+                                Min: {{ product.min_shelf_pieces|floatformat:0|default:"—" }} | 
+                                Max: {{ product.max_shelf_pieces|floatformat:0|default:"—" }}
+                            </small>
+                        </div>
+                        <div class="col-md-6">
+                            <strong>Total Bulk ({{ product.get_bulk_unit_display|lower }}):</strong>
+                            <h4 class="text-{% if total_stock_bulk == 0 %}warning{% elif product.min_warehouse_boxes and total_stock_bulk < product.min_warehouse_boxes %}danger{% else %}success{% endif %} mb-0">
+                                {{ total_stock_bulk|floatformat:2 }} {{ product.get_bulk_unit_display|lower }}
+                            </h4>
+                            <small class="text-muted">
+                                Min: {{ product.min_warehouse_boxes|floatformat:0|default:"—" }} | 
+                                Max: {{ product.max_warehouse_boxes|floatformat:0|default:"—" }}
+                            </small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pricing Information -->
+            <div class="card mb-4">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0"><i class="fas fa-dollar-sign me-2"></i>Pricing Information</h5>
+                </div>
+                <div class="card-body">
+                    <!-- Price lists: markup % and min quantity -->
+                    {% if price_lists %}
+                    <div class="mb-4">
+                        <h6 class="mb-2">Price lists (markup &amp; minimum requirement)</h6>
+                        <p class="text-muted small mb-2">Selling price = cost × (1 + markup%/100) when cost is set at Stock Receiving.</p>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-bordered">
+                                <thead>
+                                    <tr>
+                                        <th>Price list</th>
+                                        <th>Markup %</th>
+                                        <th>Min quantity</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for pl in price_lists %}
+                                    <tr>
+                                        <td>{{ pl.name }}</td>
+                                        <td>{% if pl.markup_percent is not None %}{{ pl.markup_percent|floatformat:2 }}%{% else %}—{% endif %}</td>
+                                        <td>{{ pl.min_quantity|default:"—" }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    {% endif %}
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <strong>Cost Price:</strong>
+                            <p class="mb-0">GH₵ {{ product.cost_price|floatformat:2|default:"—" }}</p>
+                        </div>
+                        <div class="col-md-4">
+                            <strong>Retail Price:</strong>
+                            <p class="mb-0">
+                                GH₵ {{ product.retail_price|floatformat:2|default:"—" }} / {{ product.retail_unit }}<br>
+                                {% if product.retail_price %}<small class="text-muted">(GH₵ {{ product.retail_price|mul:product.conversion_factor|floatformat:2 }} / {{ product.bulk_unit }})</small>{% endif %}
+                            </p>
+                        </div>
+                        <div class="col-md-4">
+                            <strong>Wholesale Price:</strong>
+                            <p class="mb-0">GH₵ {{ product.wholesale_price|floatformat:2|default:"—" }}</p>
+                        </div>
+                        <div class="col-md-4">
+                            <strong>Margin:</strong>
+                            <p class="mb-0 text-success">{{ margin_percentage|floatformat:2 }}%</p>
+                        </div>
+                        <div class="col-md-4">
+                            <strong>Sales tax:</strong>
+                            <p class="mb-0 text-muted small">Applied at POS from Business settings (not stored on product).</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sidebar -->
+        <div class="col-md-4">
+            <!-- Quick Stats -->
+            <div class="card mb-4">
+                <div class="card-header bg-light">
+                    <h6 class="mb-0">Quick Stats</h6>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <small class="text-muted d-block">Current stock (read-only)</small>
+                        <strong>{{ total_stock_base|floatformat:2 }} {{ product.get_base_unit_display }}</strong>
+                        <small class="text-muted d-block">From movements; cannot edit here</small>
+                    </div>
+                    <div class="mb-3">
+                        <small class="text-muted d-block">Created</small>
+                        <strong>{{ product.created_at|date:"M d, Y" }}</strong>
+                    </div>
+                    <div class="mb-0">
+                        <small class="text-muted d-block">Last Updated</small>
+                        <strong>{{ product.updated_at|date:"M d, Y H:i" }}</strong>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent Stock Adjustments -->
+            <div class="card">
+                <div class="card-header bg-light">
+                    <h6 class="mb-0">Recent Stock Adjustments</h6>
+                </div>
+                <div class="card-body">
+                    {% if recent_adjustments %}
+                        <div class="list-group list-group-flush">
+                            {% for adjustment in recent_adjustments %}
+                            <div class="list-group-item px-0 py-2">
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <div>
+                                        <small class="d-block">{{ adjustment.get_adjustment_type_display }}</small>
+                                        <small class="text-muted">{{ adjustment.quantity|floatformat:2 }} {{ product.unit }}</small>
+                                    </div>
+                                    <small class="text-muted">{{ adjustment.created_at|date:"M d, H:i" }}</small>
+                                </div>
+                                {% if adjustment.reason %}
+                                <small class="text-muted d-block mt-1">{{ adjustment.reason|truncatewords:10 }}</small>
+                                {% endif %}
+                            </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <p class="text-muted small mb-0">No recent adjustments</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Archive/Restore Modals -->
+<div class="modal fade" id="archiveModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Archive Product</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to archive <strong id="archiveProductName"></strong>?</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <form method="post" action="" id="archiveForm" style="display: inline;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger">Archive</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="restoreModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Restore Product</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to restore <strong id="restoreProductName"></strong>?</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <form method="post" action="" id="restoreForm" style="display: inline;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-success">Restore</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function archiveProduct(productId, productName) {
+        document.getElementById('archiveProductName').textContent = productName;
+        document.getElementById('archiveForm').action = `/inventory/products/${productId}/delete/`;
+        new bootstrap.Modal(document.getElementById('archiveModal')).show();
+    }
+
+    function restoreProduct(productId, productName) {
+        document.getElementById('restoreProductName').textContent = productName;
+        document.getElementById('restoreForm').action = `/inventory/products/${productId}/restore/`;
+        new bootstrap.Modal(document.getElementById('restoreModal')).show();
+    }
+</script>
+{% endblock %}

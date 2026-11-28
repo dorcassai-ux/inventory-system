@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ unit|yesno:"Edit,Add" }} Unit - Admin{% endblock %}
+{% block role_name %}admin{% endblock %}
+{% block role_display %}Administrator{% endblock %}
+{% block sidebar_title %}System Admin{% endblock %}
+{% block sidebar_menu %}
+{% include 'core/manager/includes/manager_sidebar.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <h2 class="mb-4"><i class="fas fa-balance-scale me-2"></i>{{ unit|yesno:"Edit,Add" }} Unit</h2>
+    <div class="card">
+        <div class="card-body">
+            <form method="post">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label class="form-label">Name *</label>
+                    <input type="text" name="name" class="form-control" value="{{ unit.name|default:'' }}" placeholder="e.g. Kilogram, Piece, Carton" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Type</label>
+                    <select name="type" class="form-select" id="unitType">
+                        <option value="base" {% if unit.type == 'base' or not unit %}selected{% endif %}>Base</option>
+                        <option value="selling" {% if unit.type == 'selling' %}selected{% endif %}>Selling</option>
+                    </select>
+                    <small class="text-muted">Base = unit in which stock is tracked. Selling = e.g. carton, with conversion to base.</small>
+                </div>
+                <div class="mb-3" id="convRow">
+                    <label class="form-label">Conversion factor (to base)</label>
+                    <input type="number" name="conversion_factor" class="form-control" value="{{ unit.conversion_factor|default:'' }}" step="0.0001" min="0.0001" placeholder="e.g. 10 = 1 of this unit = 10 base units">
+                </div>
+                <div class="mb-3" id="baseUnitRow">
+                    <label class="form-label">Base unit</label>
+                    <select name="base_unit" class="form-select">
+                        <option value="">— None —</option>
+                        {% for b in base_units %}
+                        <option value="{{ b.pk }}" {% if unit.base_unit_id == b.pk %}selected{% endif %}>{{ b.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary">Save</button>
+                <a href="{% url 'mm_admin_unit_list' %}" class="btn btn-outline-secondary">Cancel</a>
+            </form>
+        </div>
+    </div>
+</div>
+<script>
+document.getElementById('unitType').addEventListener('change', function() {
+    var isSelling = this.value === 'selling';
+    document.getElementById('convRow').style.display = isSelling ? '' : 'none';
+    document.getElementById('baseUnitRow').style.display = isSelling ? '' : 'none';
+});
+document.getElementById('unitType').dispatchEvent(new Event('change'));
+</script>
+{% endblock %}

@@ -1,0 +1,81 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Payment {{ payment.payment_id }} - Payroll - Inventory Management System{% endblock %}
+{% block role_name %}accountant{% endblock %}
+{% block role_display %}Accountant{% endblock %}
+{% block role_styles %}
+<style>:root { --role-primary: #4a148c; --role-accent: #a5f3fc; }</style>
+{% endblock %}
+{% block sidebar_title %}Payroll{% endblock %}
+{% block sidebar_menu %}
+{% include 'payroll/includes/payroll_sidebar_menu.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <h2><i class="fas fa-file-invoice-dollar me-2"></i>Payment {{ payment.payment_id }}</h2>
+        <div>
+            {% if payment.status == 'draft' %}
+            <a href="{% url 'payroll:payment_approve_pay' payment.pk %}" class="btn btn-success">Approve & Pay</a>
+            {% endif %}
+            <a href="{% url 'payroll:payment_list' %}" class="btn btn-outline-secondary">Back to list</a>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-6">
+            <div class="card mb-4">
+                <div class="card-header"><strong>Employee & Period</strong></div>
+                <div class="card-body">
+                    <p class="mb-1"><strong>Employee:</strong> {{ payment.employee.name }} ({{ payment.employee.employee_id }})</p>
+                    <p class="mb-1"><strong>Period:</strong> {{ payment.payment_period }}</p>
+                    <p class="mb-1"><strong>Payment Date:</strong> {{ payment.payment_date|date:"M d, Y" }}</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card mb-4">
+                <div class="card-header"><strong>Payment</strong></div>
+                <div class="card-body">
+                    <p class="mb-1"><strong>Method:</strong> {{ payment.get_payment_method_display }}</p>
+                    <p class="mb-1"><strong>Reference:</strong> {{ payment.reference|default:"—" }}</p>
+                    <p class="mb-1"><strong>Status:</strong>
+                        {% if payment.status == 'draft' %}<span class="badge bg-secondary">Draft</span>
+                        {% elif payment.status == 'approved' %}<span class="badge bg-info">Approved</span>
+                        {% elif payment.status == 'paid' %}<span class="badge bg-success">Paid</span>
+                        {% else %}<span class="badge bg-danger">Cancelled</span>{% endif %}
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-header"><strong>Earnings & Deductions</strong></div>
+        <div class="card-body">
+            <table class="table table-sm">
+                <tr><td>Basic Salary</td><td class="text-end">{{ payment.basic_salary }}</td></tr>
+                <tr><td>Overtime</td><td class="text-end">{{ payment.overtime }}</td></tr>
+                <tr><td>Bonus</td><td class="text-end">{{ payment.bonus }}</td></tr>
+                <tr class="fw-bold"><td>Total Earnings</td><td class="text-end">{{ payment.total_earnings }}</td></tr>
+                <tr><td>PAYE Tax</td><td class="text-end">({{ payment.paye_tax }})</td></tr>
+                <tr><td>Employee SSNIT</td><td class="text-end">({{ payment.employee_ssnit }})</td></tr>
+                <tr><td>Other Deductions</td><td class="text-end">({{ payment.other_deductions }})</td></tr>
+                <tr class="fw-bold"><td>Total Deductions</td><td class="text-end">({{ payment.total_deductions }})</td></tr>
+                <tr class="table-primary"><td>Net Pay</td><td class="text-end">{{ payment.net_pay }}</td></tr>
+            </table>
+            <p class="small text-muted mb-0">Employer SSNIT (cost): {{ payment.employer_ssnit }} — not deducted from employee.</p>
+        </div>
+    </div>
+
+    {% if payment.expense %}
+    <div class="card">
+        <div class="card-body">
+            <strong>Linked Expense:</strong> Recorded in accounting (Category: Salaries, Amount: {{ payment.net_pay }} + {{ payment.employer_ssnit }} employer SSNIT).
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,99 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Payment History - Payroll - Inventory Management System{% endblock %}
+{% block role_name %}accountant{% endblock %}
+{% block role_display %}Accountant{% endblock %}
+{% block role_styles %}
+<style>:root { --role-primary: #4a148c; --role-accent: #a5f3fc; }</style>
+{% endblock %}
+{% block sidebar_title %}Payroll{% endblock %}
+{% block sidebar_menu %}
+{% include 'payroll/includes/payroll_sidebar_menu.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <h2><i class="fas fa-history me-2"></i>Payment History</h2>
+        <a href="{% url 'payroll:payment_create' %}" class="btn btn-primary"><i class="fas fa-plus me-1"></i>New Payment</a>
+    </div>
+
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label">Employee</label>
+                    <select name="employee" class="form-select">
+                        <option value="">All</option>
+                        {% for e in employees %}
+                        <option value="{{ e.pk }}" {% if filter_employee|stringformat:"s" == e.pk|stringformat:"s" %}selected{% endif %}>{{ e.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Period</label>
+                    <input type="text" name="period" class="form-control" placeholder="e.g. January 2024" value="{{ filter_period }}">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Status</label>
+                    <select name="status" class="form-select">
+                        <option value="">All</option>
+                        <option value="draft" {% if filter_status == 'draft' %}selected{% endif %}>Draft</option>
+                        <option value="approved" {% if filter_status == 'approved' %}selected{% endif %}>Approved</option>
+                        <option value="paid" {% if filter_status == 'paid' %}selected{% endif %}>Paid</option>
+                        <option value="cancelled" {% if filter_status == 'cancelled' %}selected{% endif %}>Cancelled</option>
+                    </select>
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" class="btn btn-outline-primary"><i class="fas fa-filter me-1"></i>Filter</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-body table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Payment ID</th>
+                        <th>Employee</th>
+                        <th>Period</th>
+                        <th>Date</th>
+                        <th>Net Pay</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in payments %}
+                    <tr>
+                        <td>{{ p.payment_id }}</td>
+                        <td>{{ p.employee.name }}</td>
+                        <td>{{ p.payment_period }}</td>
+                        <td>{{ p.payment_date|date:"M d, Y" }}</td>
+                        <td>{{ p.net_pay }}</td>
+                        <td>
+                            {% if p.status == 'draft' %}<span class="badge bg-secondary">Draft</span>
+                            {% elif p.status == 'approved' %}<span class="badge bg-info">Approved</span>
+                            {% elif p.status == 'paid' %}<span class="badge bg-success">Paid</span>
+                            {% else %}<span class="badge bg-danger">Cancelled</span>{% endif %}
+                        </td>
+                        <td>
+                            <a href="{% url 'payroll:payment_detail' p.pk %}" class="btn btn-sm btn-outline-primary">View</a>
+                            {% if p.status == 'draft' %}
+                            <a href="{% url 'payroll:payment_edit' p.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>
+                            <a href="{% url 'payroll:payment_approve_pay' p.pk %}" class="btn btn-sm btn-success">Approve & Pay</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="7" class="text-center text-muted">No payments found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

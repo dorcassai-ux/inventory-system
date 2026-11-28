@@ -1,0 +1,106 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Payment Receipt {{ payment_receipt.receipt_number }}</title>
+    <style>
+        @media print {
+            body { margin: 0; }
+            .no-print { display: none; }
+            @page { margin: 10mm; size: 80mm auto; }
+        }
+        body {
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            max-width: 80mm;
+            margin: 0 auto;
+            padding: 10px;
+        }
+        .header {
+            text-align: center;
+            border-bottom: 2px dashed #000;
+            padding-bottom: 10px;
+            margin-bottom: 10px;
+        }
+        .payment-badge {
+            background: #28a745;
+            color: white;
+            padding: 5px 10px;
+            border-radius: 3px;
+            display: inline-block;
+            margin: 10px 0;
+        }
+        .balance-info {
+            background: #f0f0f0;
+            padding: 10px;
+            margin: 10px 0;
+            border: 1px solid #ddd;
+        }
+        .balance-info .row {
+            display: flex;
+            justify-content: space-between;
+            margin: 5px 0;
+        }
+        .footer {
+            text-align: center;
+            margin-top: 15px;
+            padding-top: 10px;
+            border-top: 1px dashed #000;
+            font-size: 10px;
+        }
+        .no-print {
+            text-align: center;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="no-print">
+        <button onclick="window.print()">🖨️ Print Receipt</button>
+        <a href="{% url 'dashboard' %}"><button>← Back</button></a>
+    </div>
+
+    <div class="header">
+        {% if payment_receipt.store_name and payment_receipt.store_name != 'Grocery Store' %}
+        <h1>{{ payment_receipt.store_name }}</h1>
+        {% endif %}
+        <div class="payment-badge">PAYMENT RECEIPT</div>
+    </div>
+
+    <div>
+        <p><strong>Receipt #:</strong> {{ payment_receipt.receipt_number }}</p>
+        <p><strong>Date:</strong> {{ payment_receipt.issued_at|date:"d/m/Y H:i" }}</p>
+        <p><strong>Customer:</strong> {{ payment_receipt.customer.name }}</p>
+        {% if payment_receipt.invoice %}
+        <p><strong>Invoice #:</strong> {{ payment_receipt.invoice.invoice_number }}</p>
+        {% endif %}
+        <p><strong>Payment Method:</strong> {{ payment_receipt.get_payment_method_display }}</p>
+        {% if payment_receipt.payment_reference %}
+        <p><strong>Reference:</strong> {{ payment_receipt.payment_reference }}</p>
+        {% endif %}
+    </div>
+
+    <div class="balance-info">
+        <div class="row">
+            <span>Previous Balance:</span>
+            <span><strong>GH₵ {{ payment_receipt.previous_balance|floatformat:2 }}</strong></span>
+        </div>
+        <div class="row">
+            <span>Amount Paid:</span>
+            <span><strong>GH₵ {{ payment_receipt.amount_paid|floatformat:2 }}</strong></span>
+        </div>
+        <div class="row" style="border-top: 1px solid #ddd; padding-top: 5px; margin-top: 5px;">
+            <span>New Balance:</span>
+            <span><strong>GH₵ {{ payment_receipt.new_balance|floatformat:2 }}</strong></span>
+        </div>
+    </div>
+
+    <div class="footer">
+        <p><strong>Payment Received</strong></p>
+        <p>Thank you!</p>
+        <p>Issued by: {{ payment_receipt.issued_by.get_full_name|default:payment_receipt.issued_by.username }}</p>
+    </div>
+</body>
+</html>

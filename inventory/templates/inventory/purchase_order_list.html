@@ -1,0 +1,235 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Purchase Orders - Inventory Management System{% endblock %}
+
+{% block role_name %}stock{% endblock %}
+{% block role_display %}Stock Keeper{% endblock %}
+
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #e65100;
+    --role-accent: #c8e6c9;
+    --role-primary-rgb: 230, 81, 0;
+}
+</style>
+{% endblock %}
+
+{% block sidebar_title %}Stock Keeper{% endblock %}
+
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_stock.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-shopping-cart me-2"></i>Purchase Orders</h2>
+    </div>
+
+    <!-- First table: Orders with status Ordered - View items and Receive stock -->
+    <div class="card mb-4 border-warning">
+        <div class="card-header bg-warning">
+            <h5 class="mb-0"><i class="fas fa-clock me-2"></i>Orders (Ordered / Partially Received)</h5>
+            <small class="d-block mt-1 text-dark">View items or receive stock now. Receipt number is required for every receipt. When all items meet quantity ordered, status becomes Fully received.</small>
+        </div>
+        <div class="card-body">
+            <!-- Filter for pending table -->
+            <form method="get" class="row g-3 mb-3">
+                <input type="hidden" name="page_received" value="{{ page_received.number }}">
+                <input type="hidden" name="search_received" value="{{ search_received }}">
+                <input type="hidden" name="status_received" value="{{ status_received }}">
+                <input type="hidden" name="supplier_received" value="{{ supplier_received }}">
+                <div class="col-md-3">
+                    <label class="form-label">Search</label>
+                    <input type="text" name="search" class="form-control" placeholder="PO Number, Supplier" value="{{ search }}">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Status</label>
+                    <select name="status_pending" class="form-select">
+                        <option value="">All</option>
+                        <option value="ordered" {% if status_pending == 'ordered' %}selected{% endif %}>Ordered</option>
+                        <option value="partial" {% if status_pending == 'partial' %}selected{% endif %}>Partially Received</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Supplier</label>
+                    <select name="supplier_pending" class="form-select">
+                        <option value="">All Suppliers</option>
+                        {% for s in suppliers %}
+                        <option value="{{ s.id }}" {% if supplier_pending == s.id|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary me-1"><i class="fas fa-filter me-1"></i>Filter</button>
+                    <a href="{% url 'purchase_order_list' %}?page_received={{ page_received.number }}" class="btn btn-outline-secondary">Reset</a>
+                </div>
+            </form>
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>PO Number</th>
+                            <th>Supplier</th>
+                            <th>Order Date</th>
+                            <th>Expected Delivery</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for po in pending_pos %}
+                        <tr>
+                            <td><strong>{{ po.order_number }}</strong></td>
+                            <td>{{ po.supplier.name }}</td>
+                            <td>{{ po.order_date|date:"M d, Y" }}</td>
+                            <td>{{ po.expected_delivery_date|date:"M d, Y" }}</td>
+                            <td>
+                                <span class="badge bg-{% if po.status == 'ordered' %}warning{% else %}info{% endif %}">
+                                    {{ po.get_status_display }}
+                                </span>
+                            </td>
+                            <td>
+                                <a href="{% url 'view_purchase_order' po.id %}" class="btn btn-sm btn-outline-info" title="View items under this PO">
+                                    <i class="fas fa-list me-1"></i>View items
+                                </a>
+                                <a href="{% url 'create_grn' po.id %}" class="btn btn-sm btn-success" title="Receive stock now – opens receiving page with all PO items">
+                                    <i class="fas fa-dolly me-1"></i>Receive stock now
+                                </a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-4">No purchase orders with status Ordered.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if pending_page.has_other_pages %}
+            <nav class="mt-2">
+                <ul class="pagination pagination-sm mb-0">
+                    {% if pending_page.has_previous %}
+                    <li class="page-item"><a class="page-link" href="?page_pending={{ pending_page.previous_page_number }}&search={{ search|urlencode }}&status_pending={{ status_pending }}&supplier_pending={{ supplier_pending }}&page_received={{ page_received.number }}&search_received={{ search_received|urlencode }}&status_received={{ status_received }}&supplier_received={{ supplier_received }}">Previous</a></li>
+                    {% endif %}
+                    <li class="page-item disabled"><span class="page-link">Page {{ pending_page.number }} of {{ pending_page.paginator.num_pages }}</span></li>
+                    {% if pending_page.has_next %}
+                    <li class="page-item"><a class="page-link" href="?page_pending={{ pending_page.next_page_number }}&search={{ search|urlencode }}&status_pending={{ status_pending }}&supplier_pending={{ supplier_pending }}&page_received={{ page_received.number }}&search_received={{ search_received|urlencode }}&status_received={{ status_received }}&supplier_received={{ supplier_received }}">Next</a></li>
+                    {% endif %}
+                </ul>
+            </nav>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Second table: Fully received only -->
+    <div class="card">
+        <div class="card-header bg-light">
+            <h5 class="mb-0"><i class="fas fa-check-double me-2"></i>Fully Received</h5>
+            <small class="d-block mt-1 text-muted">Purchase orders with status <strong>Fully Received</strong> only.</small>
+        </div>
+        <div class="card-body">
+            <!-- Filter for received table -->
+            <form method="get" class="row g-3 mb-3">
+                <input type="hidden" name="page_pending" value="{{ pending_page.number }}">
+                <input type="hidden" name="search" value="{{ search }}">
+                <input type="hidden" name="status_pending" value="{{ status_pending }}">
+                <input type="hidden" name="supplier_pending" value="{{ supplier_pending }}">
+                <div class="col-md-3">
+                    <label class="form-label">Search</label>
+                    <input type="text" name="search_received" class="form-control" placeholder="PO Number, Supplier" value="{{ search_received }}">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Status</label>
+                    <select name="status_received" class="form-select">
+                        <option value="">Fully received</option>
+                        <option value="received" {% if status_received == 'received' %}selected{% endif %}>Fully Received</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Supplier</label>
+                    <select name="supplier_received" class="form-select">
+                        <option value="">All Suppliers</option>
+                        {% for s in suppliers %}
+                        <option value="{{ s.id }}" {% if supplier_received == s.id|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary me-1"><i class="fas fa-filter me-1"></i>Filter</button>
+                    <a href="{% url 'purchase_order_list' %}?page_pending={{ pending_page.number }}" class="btn btn-outline-secondary">Reset</a>
+                </div>
+            </form>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th>PO Number</th>
+                            <th>Supplier</th>
+                            <th>Order Date</th>
+                            <th>Expected Delivery</th>
+                            <th>Status</th>
+                            <th>Description</th>
+                            <th>Remaining to fully receive</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for po, remaining_desc in received_with_remaining %}
+                        <tr>
+                            <td><strong>{{ po.order_number }}</strong></td>
+                            <td>{{ po.supplier.name }}</td>
+                            <td>{{ po.order_date|date:"M d, Y" }}</td>
+                            <td>{{ po.expected_delivery_date|date:"M d, Y" }}</td>
+                            <td>
+                                <span class="badge bg-{% if po.status == 'received' %}success{% else %}info{% endif %}">
+                                    {{ po.get_status_display }}
+                                </span>
+                            </td>
+                            <td>{{ po.notes|default:"—"|truncatewords:12 }}</td>
+                            <td>{{ remaining_desc }}</td>
+                            <td>
+                                <div class="btn-group btn-group-sm">
+                                    <a href="{% url 'view_purchase_order' po.id %}" class="btn btn-outline-info" title="View Details">
+                                        <i class="fas fa-eye"></i>
+                                    </a>
+                                    {% if po.status == 'partial' %}
+                                    <a href="{% url 'create_grn' po.id %}" class="btn btn-outline-success" title="Receive more goods">
+                                        <i class="fas fa-dolly"></i>
+                                    </a>
+                                    {% endif %}
+                                    {% if can_edit %}
+                                    <a href="{% url 'edit_purchase_order' po.id %}" class="btn btn-outline-primary" title="Edit">
+                                        <i class="fas fa-edit"></i>
+                                    </a>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="8" class="text-center text-muted py-4">No fully received purchase orders yet.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if received_page.has_other_pages %}
+            <nav class="mt-2">
+                <ul class="pagination pagination-sm mb-0">
+                    {% if received_page.has_previous %}
+                    <li class="page-item"><a class="page-link" href="?page_received={{ received_page.previous_page_number }}&search_received={{ search_received|urlencode }}&status_received={{ status_received }}&supplier_received={{ supplier_received }}&page_pending={{ pending_page.number }}&search={{ search|urlencode }}&status_pending={{ status_pending }}&supplier_pending={{ supplier_pending }}">Previous</a></li>
+                    {% endif %}
+                    <li class="page-item disabled"><span class="page-link">Page {{ received_page.number }} of {{ received_page.paginator.num_pages }}</span></li>
+                    {% if received_page.has_next %}
+                    <li class="page-item"><a class="page-link" href="?page_received={{ received_page.next_page_number }}&search_received={{ search_received|urlencode }}&status_received={{ status_received }}&supplier_received={{ supplier_received }}&page_pending={{ pending_page.number }}&search={{ search|urlencode }}&status_pending={{ status_pending }}&supplier_pending={{ supplier_pending }}">Next</a></li>
+                    {% endif %}
+                </ul>
+            </nav>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

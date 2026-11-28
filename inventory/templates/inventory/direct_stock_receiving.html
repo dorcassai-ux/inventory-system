@@ -1,0 +1,515 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Direct Stock Receiving - Inventory Management{% endblock %}
+
+{% block role_name %}{% if request.user.userprofile.is_manager %}manager{% else %}stock{% endif %}{% endblock %}
+{% block role_display %}{% if request.user.userprofile.is_manager %}Store Manager{% else %}Stock Keeper{% endif %}{% endblock %}
+{% block role_styles %}
+{% if request.user.userprofile.is_manager %}
+<style>:root { --role-primary: #1b5e20; --role-accent: #4dd0e1; --role-primary-rgb: 27, 94, 32; }</style>
+{% else %}
+{% include "inventory/includes/stock_role_styles.html" %}
+{% endif %}
+{% endblock %}
+
+{% block sidebar_title %}{% if request.user.userprofile.is_manager %}Store Manager{% else %}Stock Keeper{% endif %}{% endblock %}
+{% block sidebar_menu %}
+{% include 'core/includes/sidebar_manager_or_stock.html' %}
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-box me-2"></i>Receive direct stock</h2>
+        <a href="{% if via_manager_module %}{% url cancel_url %}{% else %}{% url 'receiving_management' %}{% endif %}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Back
+        </a>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-10 col-xl-8">
+            <div class="card">
+                <div class="card-header text-white" style="background: linear-gradient(135deg, #1b5e20 0%, #2e7d32 100%);">
+                    <h5 class="mb-0"><i class="fas fa-warehouse me-2"></i>Receive direct stock</h5>
+                </div>
+                <div class="card-body">
+                    <form method="post">
+                        {% csrf_token %}
+
+                        <div class="row g-3">
+                            <div class="col-md-12">
+                                <label class="form-label">Scan barcode / SKU</label>
+                                <input type="text" class="form-control" id="barcodeScan" autocomplete="off" placeholder="Scan or type barcode">
+                            </div>
+
+                            <div class="col-md-12">
+                                <label class="form-label">Supplier</label>
+                                <input type="text"
+                                       class="form-control"
+                                       name="supplier_name"
+                                       id="supplierName"
+                                       list="supplierList"
+                                       autocomplete="off"
+                                       placeholder="Optional — type supplier name">
+                                <datalist id="supplierList">
+                                    {% for s in suppliers %}
+                                    <option value="{{ s.name }}">
+                                    {% endfor %}
+                                </datalist>
+                            </div>
+
+                            {% if not simple_receive %}
+                            <div class="col-md-12">
+                                <label class="form-label">Filter by category <span class="text-danger">*</span></label>
+                                <div class="row g-2 mb-2">
+                                    <div class="col-md-6">
+                                        <select id="filterCategory" class="form-select form-select-sm" required>
+                                            <option value="">— Select category —</option>
+                                            {% for c in root_categories %}
+                                            <option value="{{ c.pk }}">{{ c.name }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                    <div class="col-md-6" id="filterSubcategoryWrap" style="display: none;">
+                                        <select id="filterSubcategory" class="form-select form-select-sm">
+                                            <option value="">— All —</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div id="categoryAttributesWrap" class="mt-2 p-3 rounded border bg-light" style="display: none;">
+                                    <div id="categoryAttributesList" class="small"></div>
+                                </div>
+                            </div>
+                            {% endif %}
+                            <div class="col-md-12">
+                                <label class="form-label">Product <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    <input type="text" 
+                                           class="form-control" 
+                                           id="productSearch" 
+                                           autocomplete="off"
+                                           placeholder="Type to search product by name or SKU...">
+                                    <button type="button" class="btn btn-outline-secondary d-none" id="changeProductBtn" title="Change product">Change</button>
+                                </div>
+                                <input type="hidden" name="product_id" id="productId" required>
+                                <div id="productResults" class="list-group mt-1 border rounded" style="max-height: 200px; overflow-y: auto; display: none;"></div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label">Quantity (bulk) <span class="text-danger">*</span></label>
+                                <input type="number" 
+                                       class="form-control" 
+                                       name="quantity_boxes" 
+                                       step="0.01" 
+                                       min="0.01" 
+                                       required
+                                       placeholder="0">
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label">Cost per box (GH₵) <span class="text-danger">*</span></label>
+                                <input type="number" 
+                                       class="form-control" 
+                                       name="cost_price" 
+                                       id="costPriceInput"
+                                       step="0.01" 
+                                       min="0.01" 
+                                       required
+                                       placeholder="0.00">
+                            </div>
+                            <div class="col-md-12">
+                                <div class="form-check">
+                                    <input type="checkbox" name="cost_includes_vat" id="cost_includes_vat" value="on" class="form-check-input">
+                                    <label class="form-check-label" for="cost_includes_vat">Cost includes VAT</label>
+                                </div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <label class="form-label">Retail unit <span class="text-danger">*</span></label>
+                                <select class="form-select" name="retail_unit" id="retailUnitSelect" required>
+                                    <option value="">-- Select Retail Unit --</option>
+                                    <option value="piece" {% if product and product.retail_unit == 'piece' %}selected{% endif %}>Piece</option>
+                                    <option value="packet" {% if product and product.retail_unit == 'packet' %}selected{% endif %}>Packet</option>
+                                    <option value="pack" {% if product and product.retail_unit == 'pack' %}selected{% endif %}>Pack</option>
+                                    <option value="bottle" {% if product and product.retail_unit == 'bottle' %}selected{% endif %}>Bottle</option>
+                                    <option value="can" {% if product and product.retail_unit == 'can' %}selected{% endif %}>Can</option>
+                                    <option value="g" {% if product and product.retail_unit == 'g' %}selected{% endif %}>Gram (g)</option>
+                                    <option value="kg" {% if product and product.retail_unit == 'kg' %}selected{% endif %}>Kilogram (kg)</option>
+                                    <option value="ml" {% if product and product.retail_unit == 'ml' %}selected{% endif %}>Milliliter (ml)</option>
+                                    <option value="liter" {% if product and product.retail_unit == 'liter' %}selected{% endif %}>Liter</option>
+                                    <option value="box_small" {% if product and product.retail_unit == 'box_small' %}selected{% endif %}>Small Box</option>
+                                    <option value="sachet" {% if product and product.retail_unit == 'sachet' %}selected{% endif %}>Sachet</option>
+                                </select>
+                            </div>
+
+                            <div class="col-md-4">
+                                <label class="form-label">Bulk unit <span class="text-danger">*</span></label>
+                                <select class="form-select" name="bulk_unit" id="bulkUnitSelect" required>
+                                    <option value="">-- Select Bulk Unit --</option>
+                                    <option value="box" {% if product and product.bulk_unit == 'box' %}selected{% endif %}>Box</option>
+                                    <option value="carton" {% if product and product.bulk_unit == 'carton' %}selected{% endif %}>Carton</option>
+                                    <option value="case" {% if product and product.bulk_unit == 'case' %}selected{% endif %}>Case</option>
+                                    <option value="crate" {% if product and product.bulk_unit == 'crate' %}selected{% endif %}>Crate</option>
+                                    <option value="sack" {% if product and product.bulk_unit == 'sack' %}selected{% endif %}>Sack</option>
+                                    <option value="pallet" {% if product and product.bulk_unit == 'pallet' %}selected{% endif %}>Pallet</option>
+                                    <option value="drum" {% if product and product.bulk_unit == 'drum' %}selected{% endif %}>Drum</option>
+                                    <option value="bag" {% if product and product.bulk_unit == 'bag' %}selected{% endif %}>Bag</option>
+                                </select>
+                            </div>
+
+                            <div class="col-md-4">
+                                <label class="form-label">Units per box <span class="text-danger">*</span></label>
+                                <input type="number" 
+                                       class="form-control" 
+                                       name="conversion_factor" 
+                                       id="conversionFactorInput"
+                                       step="1" 
+                                       min="1" 
+                                       required
+                                       placeholder="20">
+                            </div>
+
+                            <div class="col-md-12 d-none" id="batchFieldWrap">
+                                <label class="form-label">Batch / lot number</label>
+                                <input type="text" class="form-control" name="batch_number" id="batchNumberInput" placeholder="Optional">
+                            </div>
+                            <div class="col-md-12 d-none" id="expiryFieldWrap">
+                                <label class="form-label">Expiry date</label>
+                                <input type="date" class="form-control" name="expiry_date" id="expiryDateInput">
+                            </div>
+                            <div class="col-md-12 d-none" id="serialFieldWrap">
+                                <label class="form-label">Serial numbers</label>
+                                <textarea class="form-control" name="serial_numbers" id="serialNumbersInput" rows="3" placeholder="One per line or comma-separated"></textarea>
+                            </div>
+
+                            <div class="col-md-12">
+                                <label class="form-label">Notes</label>
+                                <textarea class="form-control" 
+                                          name="notes" 
+                                          rows="2" 
+                                          placeholder="Optional"></textarea>
+                            </div>
+
+                            <div class="col-md-12">
+                                <div class="p-3 rounded border bg-light small" id="receivingSummary">
+                                    <span class="text-muted">Select a product to see summary</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-4 d-flex gap-2">
+                            <button type="submit" class="btn btn-success">
+                                <i class="fas fa-check me-2"></i>Receive stock
+                            </button>
+                            <a href="{% if via_manager_module %}{% url cancel_url %}{% else %}{% url 'receiving_management' %}{% endif %}" class="btn btn-secondary">Cancel</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var simpleReceive = {% if simple_receive %}true{% else %}false{% endif %};
+    var productCreateUrl = '{% if via_manager_module %}{% url "mm_product_create" %}{% else %}{% url "product_create" %}{% endif %}';
+    var barcodeApiUrl = '{% if request.user.userprofile.is_manager %}{% url "mm_api_product_by_barcode" %}{% else %}{% url "api_product_by_barcode" %}{% endif %}';
+    var productsData = {{ products_json|safe }};
+
+    var selectedProduct = null;
+    const supplierName = document.getElementById('supplierName');
+    const productSearch = document.getElementById('productSearch');
+    const productId = document.getElementById('productId');
+    const productResults = document.getElementById('productResults');
+    const costPriceInput = document.getElementById('costPriceInput');
+    const conversionFactorInput = document.getElementById('conversionFactorInput');
+    const summaryDiv = document.getElementById('receivingSummary');
+    const batchFieldWrap = document.getElementById('batchFieldWrap');
+    const expiryFieldWrap = document.getElementById('expiryFieldWrap');
+    const serialFieldWrap = document.getElementById('serialFieldWrap');
+    const barcodeScan = document.getElementById('barcodeScan');
+
+    function applyProductTrackingFlags(p) {
+        var showBatch = p && (p.track_batch === true || p.track_batch === 'true');
+        var showExpiry = p && (p.track_expiry === true || p.track_expiry === 'true');
+        var showSerial = p && (p.allow_serial === true || p.allow_serial === 'true');
+        if (batchFieldWrap) batchFieldWrap.classList.toggle('d-none', !showBatch);
+        if (expiryFieldWrap) expiryFieldWrap.classList.toggle('d-none', !showExpiry);
+        if (serialFieldWrap) serialFieldWrap.classList.toggle('d-none', !showSerial);
+    }
+
+    function selectProductById(pid) {
+        var p = productsData.find(function(x) { return String(x.id) === String(pid); });
+        if (!p) return false;
+        productId.value = p.id;
+        productSearch.value = p.name;
+        selectedProduct = {
+            name: p.name,
+            cost_price: p.cost_price,
+            conversion_factor: p.conversion_factor,
+            bulk_unit: p.bulk_unit,
+            retail_unit: p.retail_unit,
+            base_unit_name: p.base_unit_name || p.retail_unit || 'piece',
+            track_batch: p.track_batch,
+            track_expiry: p.track_expiry,
+            allow_serial: p.allow_serial
+        };
+        if (p.attributes_json) fillAttributeValues(p.attributes_json);
+        if (supplierName && p.supplier_name && !supplierName.value.trim()) supplierName.value = p.supplier_name;
+        if (selectedProduct.cost_price && parseFloat(selectedProduct.cost_price) > 0) costPriceInput.value = selectedProduct.cost_price;
+        if (selectedProduct.conversion_factor && parseFloat(selectedProduct.conversion_factor) > 0) conversionFactorInput.value = selectedProduct.conversion_factor;
+        if (selectedProduct.retail_unit) document.getElementById('retailUnitSelect').value = selectedProduct.retail_unit;
+        if (selectedProduct.bulk_unit) { document.getElementById('bulkUnitSelect').value = selectedProduct.bulk_unit; updateBulkUnitLabels(); }
+        applyProductTrackingFlags(p);
+        updateRetailUnitLabel();
+        updateSummary();
+        lockProductDetails(true);
+        productResults.style.display = 'none';
+        return true;
+    }
+
+    if (barcodeScan) {
+        barcodeScan.addEventListener('keydown', function(e) {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            var code = (barcodeScan.value || '').trim();
+            if (!code) return;
+            fetch(barcodeApiUrl + '?code=' + encodeURIComponent(code))
+                .then(function(r) { return r.ok ? r.json() : Promise.reject(); })
+                .then(function(data) {
+                    if (selectProductById(data.id)) barcodeScan.value = '';
+                })
+                .catch(function() {
+                    var local = productsData.find(function(p) {
+                        return (p.barcode && p.barcode === code) || (p.sku && p.sku === code);
+                    });
+                    if (local) { selectProductById(local.id); barcodeScan.value = ''; }
+                });
+        });
+    }
+
+    productSearch.addEventListener('focus', function() { if (this.value.length >= 0) showProductResults(this.value); });
+    productSearch.addEventListener('input', function() { showProductResults(this.value); });
+    productSearch.addEventListener('blur', function() { setTimeout(function() { productResults.style.display = 'none'; }, 200); });
+
+    var filterCategory = simpleReceive ? null : document.getElementById('filterCategory');
+    var filterSubcategory = document.getElementById('filterSubcategory');
+    var filterSubcategoryWrap = document.getElementById('filterSubcategoryWrap');
+    function getEffectiveCategoryId() {
+        var sub = filterSubcategory && filterSubcategory.value ? filterSubcategory.value : null;
+        var cat = filterCategory && filterCategory.value ? filterCategory.value : null;
+        return sub || cat || null;
+    }
+    var currentAttributeDefs = [];
+    function loadCategoryAttributes(categoryId) {
+        var wrap = document.getElementById('categoryAttributesWrap');
+        var list = document.getElementById('categoryAttributesList');
+        if (!categoryId || !wrap || !list) {
+            wrap.style.display = 'none';
+            return;
+        }
+        fetch('/inventory/api/attributes-by-category/' + categoryId + '/')
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                var attrs = data.attributes || [];
+                currentAttributeDefs = attrs;
+                if (attrs.length === 0) {
+                    list.innerHTML = '<span class="text-muted">No attributes defined for this category.</span>';
+                } else {
+                    var html = '';
+                    attrs.forEach(function(a) {
+                        var codeKey = a.code_key || ('attr_' + a.id);
+                        var name = 'attr_' + codeKey;
+                        var label = a.name + (a.required ? ' <span class="text-danger">*</span>' : '');
+                        if (a.type === 'dropdown') {
+                            html += '<div class="mb-2"><label class="form-label">' + label + '</label><select name="' + name + '" class="form-select form-select-sm attr-input" data-code-key="' + codeKey + '"><option value="">— Select —</option>';
+                            (a.options || []).forEach(function(o) {
+                                var code = o.code || o.short_code || o.value || '';
+                                html += '<option value="' + (code || o.value || '').replace(/"/g, '&quot;') + '">' + (o.value || code || '').replace(/</g, '&lt;') + '</option>';
+                            });
+                            html += '</select></div>';
+                        } else if (a.type === 'boolean' || a.type === 'checkbox') {
+                            html += '<div class="mb-2"><div class="form-check"><input type="checkbox" name="' + name + '" value="1" class="form-check-input attr-input" id="' + name + '" data-code-key="' + codeKey + '"><label class="form-check-label" for="' + name + '">' + a.name + '</label></div></div>';
+                        } else {
+                            var type = (a.type === 'number') ? 'number' : (a.type === 'date' || a.type === 'year') ? a.type : 'text';
+                            html += '<div class="mb-2"><label class="form-label">' + label + '</label><input type="' + type + '" name="' + name + '" class="form-control form-control-sm attr-input" data-code-key="' + codeKey + '"></div>';
+                        }
+                    });
+                    list.innerHTML = html;
+                }
+                wrap.style.display = 'block';
+                updateAddProductLink();
+            })
+            .catch(function() {
+                list.innerHTML = '<span class="text-muted">Could not load attributes.</span>';
+                wrap.style.display = 'block';
+                updateAddProductLink();
+            });
+    }
+    function fillAttributeValues(attributesJson) {
+        if (!attributesJson || typeof attributesJson !== 'object') return;
+        document.querySelectorAll('.attr-input').forEach(function(el) {
+            var codeKey = el.getAttribute('data-code-key');
+            var val = attributesJson[codeKey];
+            if (val === undefined || val === null) return;
+            if (el.type === 'checkbox') {
+                el.checked = !!val && val !== '0' && val !== '';
+            } else {
+                el.value = String(val);
+            }
+        });
+    }
+    function updateAddProductLink() {
+        var rootCat = filterCategory && filterCategory.value ? filterCategory.value : null;
+        var link = document.getElementById('addNewProductLink');
+        if (!link) return;
+        if (rootCat) {
+            link.style.display = 'inline';
+            var sub = filterSubcategory && filterSubcategory.value ? filterSubcategory.value : '';
+            link.href = productCreateUrl + '?category=' + encodeURIComponent(rootCat) + (sub ? '&subcategory=' + encodeURIComponent(sub) : '');
+        } else {
+            link.style.display = 'none';
+            link.href = '#';
+        }
+    }
+    if (filterCategory) {
+        filterCategory.addEventListener('change', function() {
+            var pid = this.value;
+            filterSubcategoryWrap.style.display = 'none';
+            filterSubcategory.innerHTML = '<option value="">— All —</option>';
+            if (!pid) {
+                document.getElementById('categoryAttributesWrap').style.display = 'none';
+                updateAddProductLink();
+                showProductResults(productSearch.value);
+                return;
+            }
+            loadCategoryAttributes(pid);
+            fetch('/inventory/api/subcategories-by-parent/' + pid + '/')
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    (data.subcategories || []).forEach(function(s) {
+                        var opt = document.createElement('option');
+                        opt.value = s.id;
+                        opt.textContent = s.name;
+                        filterSubcategory.appendChild(opt);
+                    });
+                    filterSubcategoryWrap.style.display = (data.subcategories && data.subcategories.length) ? 'block' : 'none';
+                    showProductResults(productSearch.value);
+                })
+                .catch(function() { showProductResults(productSearch.value); });
+        });
+    }
+    if (filterSubcategory) {
+        filterSubcategory.addEventListener('change', function() {
+            var effectiveCat = getEffectiveCategoryId();
+            if (effectiveCat) loadCategoryAttributes(effectiveCat);
+            else {
+                document.getElementById('categoryAttributesWrap').style.display = 'none';
+                updateAddProductLink();
+            }
+            showProductResults(productSearch.value);
+        });
+    }
+
+    function showProductResults(q) {
+        q = (q || '').toLowerCase().trim();
+        var catFilter = (!simpleReceive && filterCategory && filterCategory.value) ? parseInt(filterCategory.value, 10) : null;
+        var subFilter = (!simpleReceive && filterSubcategory && filterSubcategory.value) ? parseInt(filterSubcategory.value, 10) : null;
+        var effectiveCat = simpleReceive ? null : (subFilter || catFilter);
+        var html = '';
+        var count = 0;
+        for (var i = 0; i < productsData.length && count < 20; i++) {
+            var p = productsData[i];
+            if (effectiveCat != null && p.category_id !== effectiveCat) continue;
+            var match = !q || (p.name && p.name.toLowerCase().indexOf(q) >= 0) || (p.sku && p.sku.toLowerCase().indexOf(q) >= 0);
+            if (match) {
+                var label = p.name + (p.sku ? ' (' + p.sku + ')' : '') + ' - Current: ' + p.bulk_stock + ' ' + p.bulk_unit;
+                var baseName = (p.base_unit_name || p.retail_unit || 'piece').replace(/"/g, '&quot;');
+                html += '<a href="#" class="list-group-item list-group-item-action product-option" data-id="' + p.id + '" data-name="' + p.name.replace(/"/g, '&quot;') + '" data-cost="' + p.cost_price + '" data-cf="' + p.conversion_factor + '" data-bulk="' + p.bulk_unit + '" data-retail="' + p.retail_unit + '" data-base-unit-name="' + baseName + '" data-track-batch="' + (p.track_batch ? '1' : '0') + '" data-track-expiry="' + (p.track_expiry ? '1' : '0') + '" data-allow-serial="' + (p.allow_serial ? '1' : '0') + '">' + label + '</a>';
+                count++;
+            }
+        }
+        if (!html || count === 0) {
+            html = '<div class="list-group-item text-muted">No matching product</div>';
+        }
+        productResults.innerHTML = html;
+        productResults.style.display = 'block';
+        productResults.querySelectorAll('a.product-option').forEach(function(a) {
+            a.addEventListener('click', function(e) {
+                e.preventDefault();
+                selectProductById(this.dataset.id);
+            });
+        });
+    }
+    function lockProductDetails(lock) {
+        var productSearch = document.getElementById('productSearch');
+        var changeBtn = document.getElementById('changeProductBtn');
+        var costPriceInput = document.getElementById('costPriceInput');
+        var conversionFactorInput = document.getElementById('conversionFactorInput');
+        if (lock) {
+            if (productSearch) { productSearch.readOnly = true; productSearch.classList.add('bg-light'); }
+            if (changeBtn) { changeBtn.classList.remove('d-none'); }
+            if (costPriceInput) { costPriceInput.readOnly = true; costPriceInput.classList.add('bg-light'); }
+            if (conversionFactorInput) { conversionFactorInput.readOnly = true; conversionFactorInput.classList.add('bg-light'); }
+        } else {
+            if (productSearch) { productSearch.readOnly = false; productSearch.classList.remove('bg-light'); }
+            if (changeBtn) { changeBtn.classList.add('d-none'); }
+            if (costPriceInput) { costPriceInput.readOnly = false; costPriceInput.classList.remove('bg-light'); }
+            if (conversionFactorInput) { conversionFactorInput.readOnly = false; conversionFactorInput.classList.remove('bg-light'); }
+        }
+    }
+    var changeProductBtn = document.getElementById('changeProductBtn');
+    if (changeProductBtn) {
+        changeProductBtn.addEventListener('click', function() {
+            document.getElementById('productId').value = '';
+            document.getElementById('productSearch').value = '';
+            selectedProduct = null;
+            applyProductTrackingFlags(null);
+            lockProductDetails(false);
+            updateSummary();
+        });
+    }
+
+    function updateSummary() {
+        var product = selectedProduct;
+        if (product && productId.value) {
+            var costPrice = costPriceInput.value || product.cost_price || '0';
+            var conversionFactor = conversionFactorInput.value || product.conversion_factor || '1';
+            var bulkUnit = document.getElementById('bulkUnitSelect').value || product.bulk_unit || 'box';
+            var quantityBoxes = document.querySelector('input[name="quantity_boxes"]').value || '0';
+            var totalPieces = parseFloat(quantityBoxes) * parseFloat(conversionFactor);
+            var totalCost = parseFloat(quantityBoxes) * parseFloat(costPrice);
+            var baseUnitLabel = (product.base_unit_name || 'piece').toLowerCase();
+            summaryDiv.innerHTML = '<p class="mb-1"><strong>' + product.name + '</strong></p><p class="mb-1">' + quantityBoxes + ' ' + bulkUnit + ' · ' + totalPieces.toFixed(0) + ' ' + baseUnitLabel + '</p><p class="mb-0">GH₵' + totalCost.toFixed(2) + ' total</p>';
+        } else {
+            summaryDiv.innerHTML = '<span class="text-muted">Select a product to see summary</span>';
+        }
+    }
+
+    document.getElementById('bulkUnitSelect').addEventListener('change', function() { updateBulkUnitLabels(); updateSummary(); });
+    document.getElementById('retailUnitSelect').addEventListener('change', function() { updateRetailUnitLabel(); updateSummary(); });
+    function updateBulkUnitLabels() {
+        var bulkUnitSelect = document.getElementById('bulkUnitSelect');
+        var bulkUnit = bulkUnitSelect.options[bulkUnitSelect.selectedIndex] ? bulkUnitSelect.options[bulkUnitSelect.selectedIndex].text : 'box';
+        var el = document.getElementById('bulkUnitLabel');
+        if (el) el.textContent = bulkUnit.toLowerCase();
+    }
+    function updateRetailUnitLabel() {
+        var retailUnitSelect = document.getElementById('retailUnitSelect');
+        var retailUnit = retailUnitSelect.options[retailUnitSelect.selectedIndex] ? retailUnitSelect.options[retailUnitSelect.selectedIndex].text : 'pieces';
+        var el = document.getElementById('retailUnitLabel');
+        if (el) el.textContent = retailUnit.toLowerCase();
+    }
+    updateBulkUnitLabels();
+    updateRetailUnitLabel();
+    costPriceInput.addEventListener('input', updateSummary);
+    conversionFactorInput.addEventListener('input', updateSummary);
+    document.querySelector('input[name="quantity_boxes"]').addEventListener('input', updateSummary);
+    {% if preselect_product %}
+    selectProductById('{{ preselect_product }}');
+    {% endif %}
+});
+</script>
+{% endblock %}

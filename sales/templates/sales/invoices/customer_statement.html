@@ -1,0 +1,181 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Statement {{ statement.statement_number }}</title>
+    <style>
+        @media print {
+            body { margin: 0; }
+            .no-print { display: none; }
+            @page { margin: 15mm; size: A4; }
+        }
+        body {
+            font-family: Arial, sans-serif;
+            font-size: 12px;
+            max-width: 210mm;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .header {
+            text-align: center;
+            border-bottom: 3px solid #000;
+            padding-bottom: 20px;
+            margin-bottom: 30px;
+        }
+        .customer-info {
+            background: #f9f9f9;
+            padding: 15px;
+            margin: 20px 0;
+            border: 1px solid #ddd;
+        }
+        .period-info {
+            text-align: center;
+            margin: 20px 0;
+            font-size: 14px;
+        }
+        .summary-box {
+            display: flex;
+            justify-content: space-around;
+            margin: 20px 0;
+            padding: 15px;
+            background: #f0f0f0;
+            border: 2px solid #333;
+        }
+        .summary-item {
+            text-align: center;
+        }
+        .summary-item .label {
+            font-size: 11px;
+            color: #666;
+        }
+        .summary-item .value {
+            font-size: 18px;
+            font-weight: bold;
+        }
+        .transactions-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+        .transactions-table th {
+            background: #333;
+            color: white;
+            padding: 12px;
+            text-align: left;
+        }
+        .transactions-table td {
+            padding: 10px 12px;
+            border-bottom: 1px solid #ddd;
+        }
+        .text-right {
+            text-align: right;
+        }
+        .debit {
+            color: #dc3545;
+        }
+        .credit {
+            color: #28a745;
+        }
+        .footer {
+            margin-top: 40px;
+            text-align: center;
+            font-size: 10px;
+            color: #666;
+        }
+        .no-print {
+            text-align: center;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="no-print">
+        <button onclick="window.print()">🖨️ Print Statement</button>
+        <a href="{% url 'dashboard' %}"><button>← Back</button></a>
+    </div>
+
+    <div class="header">
+        {% if statement.store_name %}
+        <h1>{{ statement.store_name }}</h1>
+        {% endif %}
+        <h2>ACCOUNT STATEMENT</h2>
+        <p>Statement #: {{ statement.statement_number }}</p>
+    </div>
+
+    <div class="customer-info">
+        <h3>Customer Information</h3>
+        <p><strong>{{ statement.customer.name }}</strong></p>
+        {% if statement.customer.address %}<p>{{ statement.customer.address }}</p>{% endif %}
+        {% if statement.customer.phone %}<p>Tel: {{ statement.customer.phone }}</p>{% endif %}
+        {% if statement.customer.email %}<p>Email: {{ statement.customer.email }}</p>{% endif %}
+    </div>
+
+    <div class="period-info">
+        <p><strong>Statement Period:</strong> {{ statement.period_start|date:"d F Y" }} to {{ statement.period_end|date:"d F Y" }}</p>
+        <p>Generated on: {{ statement.generated_at|date:"d F Y \a\t H:i" }}</p>
+    </div>
+
+    <div class="summary-box">
+        <div class="summary-item">
+            <div class="label">Opening Balance</div>
+            <div class="value">GH₵ {{ statement.opening_balance|floatformat:2 }}</div>
+        </div>
+        <div class="summary-item">
+            <div class="label">Total Charges</div>
+            <div class="value debit">GH₵ {{ statement.total_charges|floatformat:2 }}</div>
+        </div>
+        <div class="summary-item">
+            <div class="label">Total Payments</div>
+            <div class="value credit">GH₵ {{ statement.total_payments|floatformat:2 }}</div>
+        </div>
+        <div class="summary-item">
+            <div class="label">Closing Balance</div>
+            <div class="value">GH₵ {{ statement.closing_balance|floatformat:2 }}</div>
+        </div>
+    </div>
+
+    <h3>Transaction History</h3>
+    <table class="transactions-table">
+        <thead>
+            <tr>
+                <th>Date</th>
+                <th>Type</th>
+                <th>Reference</th>
+                <th class="text-right">Debit</th>
+                <th class="text-right">Credit</th>
+                <th class="text-right">Balance</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for sale in credit_sales %}
+            <tr>
+                <td>{{ sale.sale_date|date:"d/m/Y" }}</td>
+                <td>Sale</td>
+                <td>{{ sale.invoice_number }}</td>
+                <td class="text-right debit">GH₵ {{ sale.total_amount|floatformat:2 }}</td>
+                <td class="text-right">-</td>
+                <td class="text-right">-</td>
+            </tr>
+            {% endfor %}
+            {% for payment in payment_receipts %}
+            <tr>
+                <td>{{ payment.issued_at|date:"d/m/Y" }}</td>
+                <td>Payment</td>
+                <td>{{ payment.receipt_number }}</td>
+                <td class="text-right">-</td>
+                <td class="text-right credit">GH₵ {{ payment.amount_paid|floatformat:2 }}</td>
+                <td class="text-right">-</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <div class="footer">
+        <p><strong>This is a computer-generated statement</strong></p>
+        <p>For any queries, please contact us at {{ statement.store_phone|default:"our store" }}</p>
+        <p>Generated by: {{ statement.generated_by.get_full_name|default:statement.generated_by.username }}</p>
+    </div>
+</body>
+</html>

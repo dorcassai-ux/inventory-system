@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+{% block title %}GRA tax compliance — how this system calculates tax{% endblock %}
+{% block role_name %}manager{% endblock %}
+{% block role_display %}Store Back Office{% endblock %}
+{% block role_styles %}
+<style>
+:root {
+    --role-primary: #4a148c;
+    --role-accent: #a5f3fc;
+    --role-primary-rgb: 74, 20, 140;
+}
+</style>
+{% endblock %}
+{% block sidebar_title %}Store Back Office{% endblock %}
+{% block sidebar_menu %}{% include 'core/manager/includes/manager_sidebar.html' %}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4 col-lg-10 mx-auto">
+    <h2 class="mb-3"><i class="fas fa-balance-scale me-2"></i>Tax compliance in this system</h2>
+    <p class="text-muted">This page describes how input and output taxes are calculated and stored so Store Back Offices can reconcile to supplier invoices and POS sales. It is not legal advice; confirm obligations with GRA or your adviser.</p>
+
+    <div class="card mb-3">
+        <div class="card-header fw-semibold">1. Output tax (sales / POS)</div>
+        <div class="card-body small">
+            <ul class="mb-0">
+                <li>Tax rates and categories come only from <strong>Tax Management</strong> (per business).</li>
+                <li>Each completed sale stores an immutable snapshot on <strong>SaleTax</strong> (name, rate, amount, category). Past invoices do not change if you edit master taxes later.</li>
+                <li><strong>VAT returns and the VAT dashboard</strong> use <strong>VAT_LIKE</strong> lines on standard-rated supplies. Supply classification uses <code>supply_vat_treatment</code> on the sale (POS defaults to standard rated).</li>
+                <li>Other categories (e.g. levies) are reported separately in dashboard breakdowns, not mixed into the main VAT-like output bucket.</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header fw-semibold">2. Input tax (purchases / goods received)</div>
+        <div class="card-body small">
+            <p class="mb-2"><strong>A. Stock received as VAT-inclusive (warehouse ticks “cost includes VAT”)</strong></p>
+            <ul>
+                <li>The shelf total is split into net stock cost and tax using the same tax stack as configured for the business.</li>
+                <li><strong>PurchaseTax</strong> rows store each component; <strong>VAT_LIKE</strong> amounts feed input VAT on returns.</li>
+            </ul>
+            <p class="mb-2 mt-3"><strong>B. Stock received as not VAT-inclusive (net cost only)</strong></p>
+            <ul>
+                <li>Inventory stays at the net amount entered.</li>
+                <li>After you record the <strong>supplier tax invoice number</strong> on this movement, open the movement detail and use <strong>“Apply input tax on net cost”</strong>. The system applies your Tax Management rates to that net total (exclusive stack) and creates <strong>PurchaseTax</strong> lines — independent of whether POS prices are shown tax-inclusive or not.</li>
+                <li>This links claimable input VAT to the same stock line and invoice reference.</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header fw-semibold">3. Supplier invoice reference (evidence trail)</div>
+        <div class="card-body small">
+            <ul class="mb-0">
+                <li>Use <strong>Supplier invoices</strong> to enter the supplier’s tax invoice number (and date) against each purchase movement.</li>
+                <li>When generating VAT returns, you can require this reference so inventory input VAT only counts where finance has confirmed the invoice — a strict, documentation-first control.</li>
+                <li>You must still keep original invoices per GRA rules; the system stores the link and calculated amounts.</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header fw-semibold">4. Where to review figures</div>
+        <div class="card-body small">
+            <ul class="mb-0">
+                <li><a href="{% url 'vat_dashboard' %}">VAT dashboard</a> — period output/input/net and charts.</li>
+                <li><a href="{% url 'vat_returns' %}">VAT Returns</a> — snapshots and GRA-style PDF.</li>
+                <li><a href="{% url 'purchase_supplier_invoices' %}">Supplier invoices</a> — pending and recorded purchase invoice links.</li>
+                <li><a href="{% url 'tax_management' %}">Tax Management</a> — master rates and categories (single source for calculations).</li>
+            </ul>
+        </div>
+    </div>
+</div>
+{% endblock %}
